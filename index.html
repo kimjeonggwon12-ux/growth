@@ -1,0 +1,1524 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Leaf, BookOpen, UserCog, CheckCircle, AlertTriangle, XOctagon, ChevronDown, ChevronUp, Send, Sparkles, ArrowLeft, Stethoscope, Compass, Settings2, Home, MessageCircle, HeartHandshake, Lightbulb, Target, ShieldAlert, Sprout, Star, Crown, Heart, Copy, Mic, Archive, Download, Trash2, Save, FileText, CheckSquare, Square, FileDown, Gift, Key } from 'lucide-react';
+
+// ==========================================
+// 1. 공통 데이터 정의
+// ==========================================
+const DEPARTMENTS = ['자문회', '장년회', '부녀회', '청년회'];
+const STAGES = [
+  'A 치리 (구역장 이상)',
+  'B 활동 (전도 및 각종 활동)', 
+  'C 정착 (신앙 생활 적응)', 
+  'D 소속 (교회 소속)', 
+  'E 새 신자 (이제 막 신앙 시작)'
+];
+
+const SAFE_GROUPS = [
+  { id: 'sg1', initial: 'G', title: '말씀', engTitle: 'Gospel', items: ['깊은 말씀 묵상과 깨달음', '성실한 예배와 모임 참석', '확고한 구원관과 천국 소망', '비유와 실상의 바른 이해'] },
+  { id: 'sg2', initial: 'R', title: '정서 및 관계', engTitle: 'Relationship', items: ['사랑으로 구역원들을 돌봄', '소통이 원활하고 긍정적임', '모임 내 긍정적 에너지', '새가족 및 상처받은 자 포용'] },
+  { id: 'sg3', initial: 'O', title: '사명 및 조직', engTitle: 'Organization', items: ['기쁜 마음으로 봉사 헌신', '조직 질서에 순종과 협력', '전도 대상자를 향한 기도', '신앙인으로서 본이 되는 삶'] },
+  { id: 'sg4', initial: 'W', title: '세상 및 미혹', engTitle: 'World', items: ['세상 유혹을 이기는 신앙', '미디어 및 세상 문화 절제', '선한 행실로 본이 되는 삶', '바벨론 가치관의 분별력'] },
+  { id: 'sg5', initial: 'T', title: '가정 및 핍박', engTitle: 'Trials', items: ['핍박 속 흔들림 없는 인내', '종교 갈등의 지혜로운 대처', '가족 구원을 위한 기도', '어려움을 연단으로 승화'] },
+  { id: 'sg6', initial: 'H', title: '건강 및 환경', engTitle: 'Health', items: ['연약함에도 모임을 사모', '바쁜 일상 속 신앙 구별', '어려움 속 자족과 감사', '환경을 이기는 굳건한 믿음'] },
+];
+
+const ISSUE_GROUPS = [
+  { id: 'g1', initial: 'G', title: '말씀', engTitle: 'Gospel', items: ['비유 및 실상에 대한 의심', '인터넷 비방글 접촉과 동요', '시험 및 암기에 대한 부담', '과거 기복신앙에 대한 향수', '지식을 앞세운 영적 교만'] },
+  { id: 'g2', initial: 'R', title: '정서 및 관계', engTitle: 'Relationship', items: ['성도 및 리더와의 상처', '구역 내 소외감과 겉돎', '우울증, 무기력, 번아웃', '리더에 대한 오해와 섭섭함', '세대 차이 및 소통 단절'] },
+  { id: 'g3', initial: 'O', title: '사명 및 조직', engTitle: 'Organization', items: ['과도한 활동 감당으로 탈진', '헌금 및 회비 율법적 반발', '조직 및 행정에 대한 불만', '끼리끼리 파당 및 사조직화', '전도 실적 부담, 모임 회피'] },
+  { id: 'g4', initial: 'W', title: '세상 및 미혹', engTitle: 'World', items: ['비신앙인과의 깊은 교제', '세상 유흥(술, 클럽) 몰입', '미디어(게임, 주식) 중독', '세상 스펙 및 인맥 우선', '주말 여가 및 가족행사 우선'] },
+  { id: 'g5', initial: 'T', title: '가정 및 핍박', engTitle: 'Trials', items: ['비신앙 가족의 극심한 핍박', '감금 및 개종 교육 위협', '제사 및 명절 종교 갈등', '심각한 부부 불화와 이혼', '자녀 문제(입시/방황) 고민'] },
+  { id: 'g6', initial: 'H', title: '건강 및 환경', engTitle: 'Health', items: ['야근 및 학업으로 인한 결석', '육체적 질병과 만성 피로', '파산 및 실직 등 경제 위기', '육아, 임신, 출산으로 단절', '고령 및 거동 불편 요양원'] },
+];
+
+const MBTI_TYPES = ['ESTJ', 'ESTP', 'ESFJ', 'ESFP', 'ENTJ', 'ENTP', 'ENFJ', 'ENFP', 'ISTJ', 'ISTP', 'ISFJ', 'ISFP', 'INTJ', 'INTP', 'INFJ', 'INFP'];
+const ENNEAGRAM_TYPES = ['1유형 (개혁가)', '2유형 (조력가)', '3유형 (성취자)', '4유형 (예술가)', '5유형 (사색가)', '6유형 (충실가)', '7유형 (낙천가)', '8유형 (지도자)', '9유형 (중재자)'];
+const DISC_TYPES = ['D (주도형)', 'I (사교형)', 'S (안정형)', 'C (신중형)'];
+
+// ==========================================
+// 공통 훅: 음성 인식 (Web Speech API)
+// ==========================================
+function useSpeechToText(setText) {
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = 'ko-KR';
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        setText(prev => prev + (prev.length > 0 ? ' ' : '') + transcript);
+      };
+
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onerror = (event) => {
+        console.error('Speech recognition error', event.error);
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+    }
+  }, [setText]);
+
+  const toggleListening = () => {
+    if (isListening) recognitionRef.current?.stop();
+    else {
+      try { recognitionRef.current?.start(); } 
+      catch (e) { console.error(e); }
+    }
+  };
+
+  return { isListening, toggleListening };
+}
+
+// ==========================================
+// 컴포넌트: 표지 (Cover Page)
+// ==========================================
+function CoverPage({ onStart }) {
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState(false);
+
+  const handlePasswordChange = (e) => {
+    const val = e.target.value.replace(/[^0-9]/g, '');
+    if (val.length > 4) return;
+    setPassword(val);
+    if (val.length === 4) {
+      if (val === '1212') onStart();
+      else {
+        setError(true);
+        setTimeout(() => { setError(false); setPassword(''); }, 500);
+      }
+    }
+  };
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col bg-[#F8F9F8] text-stone-800 overflow-hidden" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      {/* Main Green Card holding the image */}
+      <div className="relative w-full h-[78%] rounded-b-[48px] shadow-[0_20px_50px_rgba(14,77,56,0.15)] z-10 flex flex-col">
+        {/* Background Image Layer */}
+        <div className="absolute inset-0 rounded-b-[48px] overflow-hidden bg-[#0e4d38]">
+           <img src="https://images.unsplash.com/photo-1518531933037-91b2f5f229cc?q=80&w=800&auto=format&fit=crop" alt="leaves background" className="w-full h-full object-cover opacity-85 mix-blend-overlay" />
+           <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-[#10563f]/50 to-[#0e4d38]/95"></div>
+        </div>
+
+        {/* Content */}
+        <div className="relative z-10 flex flex-col h-full px-8 pt-[8vh] pb-[10vh] items-center text-center">
+          <div className="font-bold text-white text-[22px] tracking-tighter mb-auto self-start">
+            mentor.
+          </div>
+          
+          <div className="flex flex-col items-center mt-auto mb-2">
+            <h1 className="text-[48px] font-bold text-white leading-[1.05] mb-5 tracking-tight drop-shadow-md" style={{ fontFamily: "'Playfair Display', 'Georgia', serif" }}>
+              G·R·O·W·T·H
+            </h1>
+            <p className="text-white/90 text-[13.5px] font-medium leading-relaxed max-w-[220px]">
+              Now you have a mentor, it's easy to keep your spirit alive
+            </p>
+          </div>
+        </div>
+
+        {/* Bottom Curved Tab */}
+        <div className="absolute -bottom-[24px] left-1/2 -translate-x-1/2 w-[64px] h-[48px] bg-[#0e4d38] rounded-b-[40px] flex items-end justify-center pb-2.5">
+            <ChevronDown className="text-white w-4 h-4 -rotate-90 opacity-90" />
+        </div>
+      </div>
+
+      {/* Password Section */}
+      <div className="flex-1 w-full flex items-center justify-center px-6 relative z-0 bg-[#F8F9F8]">
+        <div className={`relative w-full max-w-[220px] transition-all duration-300 -mt-2 ${error ? 'animate-shake' : 'animate-fade-in'}`}>
+          <input type="password" inputMode="numeric" pattern="[0-9]*" autoFocus maxLength={4} placeholder="PASSWORD" value={password} onChange={handlePasswordChange} className={`w-full bg-white border ${error ? 'border-rose-400 focus:ring-rose-100' : 'border-stone-200 focus:ring-emerald-100'} text-stone-700 font-bold py-4 px-6 rounded-2xl outline-none focus:ring-4 transition-all text-center tracking-[0.3em] shadow-[0_4px_20px_rgba(0,0,0,0.03)]`} />
+          {error && <div className="absolute -bottom-7 left-0 w-full text-center text-[11.5px] text-rose-500 font-bold animate-fade-in">비밀번호가 일치하지 않습니다.</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 컴포넌트: 헤더 & 네비게이션
+// ==========================================
+function Header({ onGoHome, onOpenArchive, archiveCount }) {
+  return (
+    <header className="bg-transparent text-stone-800 relative z-20 shrink-0 flex items-center justify-between px-5 pt-4 pb-2 h-16" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="flex items-center gap-2">
+        <button onClick={onGoHome} className="p-2 bg-white/80 border border-white/50 hover:bg-white text-stone-600 rounded-xl transition-all active:scale-90 shadow-sm" title="홈으로 가기"><Home className="w-4 h-4" /></button>
+        <div className="flex items-center gap-1.5 ml-2">
+          <Leaf className="w-5 h-5 text-emerald-600 fill-emerald-600/20" />
+          <h1 className="text-[18px] font-black tracking-tight text-stone-800 mt-0.5">G·R·O·W·T·H</h1>
+        </div>
+      </div>
+      <button onClick={onOpenArchive} className="relative p-2 bg-white/80 border border-white/50 hover:bg-white text-stone-600 rounded-xl transition-all active:scale-90 shadow-sm" title="자료 보관함">
+        <Archive className="w-[18px] h-[18px]" />
+        {archiveCount > 0 && <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white text-[9.5px] font-black min-w-[18px] h-[18px] flex items-center justify-center rounded-full px-1 shadow-sm">{archiveCount}</span>}
+      </button>
+    </header>
+  );
+}
+
+function TopNav({ currentTab, setCurrentTab }) {
+  return (
+    <nav className="bg-white border-b border-stone-100/80 pt-2 flex justify-around items-center shrink-0 shadow-[0_4px_20px_rgba(0,0,0,0.02)] relative z-20 rounded-t-[32px]" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <button onClick={() => setCurrentTab('guide')} className={`flex-1 flex justify-center items-center pb-3.5 pt-4 transition-colors font-extrabold text-[13px] ${currentTab === 'guide' ? 'border-b-[3px] border-emerald-800 text-emerald-900' : 'text-stone-400 hover:text-stone-600'}`}><BookOpen className="w-4 h-4 mr-1.5" /> 가이드</button>
+      <button onClick={() => setCurrentTab('reading')} className={`flex-1 flex justify-center items-center pb-3.5 pt-4 px-1 transition-colors font-extrabold text-[13px] overflow-hidden ${currentTab === 'reading' ? 'border-b-[3px] border-emerald-800 text-emerald-900' : 'text-stone-400 hover:text-stone-600'}`}>
+        <MessageCircle className="w-4 h-4 mr-1 shrink-0" /> 
+        <span className={`px-1.5 py-0.5 rounded transition-colors truncate tracking-tight ${currentTab === 'reading' ? 'bg-[#D1FAE5] text-emerald-900' : 'bg-stone-100 text-stone-500'}`}>Reading</span>
+      </button>
+      <button onClick={() => setCurrentTab('counseling')} className={`flex-[1.2] flex justify-center items-center pb-3.5 pt-4 px-1 transition-colors font-extrabold text-[13px] overflow-hidden ${currentTab === 'counseling' ? 'border-b-[3px] border-emerald-800 text-emerald-900' : 'text-stone-400 hover:text-stone-600'}`}>
+        <Stethoscope className="w-4 h-4 mr-1 shrink-0" /> 
+        <span className={`px-2 py-0.5 rounded-md transition-all truncate tracking-tight ${currentTab === 'counseling' ? 'bg-[#E5989B] text-white shadow-sm' : 'bg-stone-100 text-stone-500'}`}>퍼스널 코칭</span>
+      </button>
+    </nav>
+  );
+}
+
+// ==========================================
+// 탭: Reading (온보딩 성격의 마음 진단)
+// ==========================================
+function ReadingScreen({ onDataExtracted, onSaveResult }) {
+  const [department, setDepartment] = useState('');
+  const [inputText, setInputText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showResultOverlay, setShowResultOverlay] = useState(false);
+  const [result, setResult] = useState('');
+  const [chatContext, setChatContext] = useState({ targetInfo: '', initialPrompt: '', systemInstruction: '', smartData: null });
+  const { isListening, toggleListening } = useSpeechToText(setInputText);
+
+  const handleGenerate = async () => {
+    if (!department) return alert("부서를 먼저 선택해주세요.");
+    if (!inputText.trim()) return alert("회원의 고민이나 상황을 입력해주세요.");
+
+    setLoading(true);
+    setShowResultOverlay(true);
+    setResult('');
+
+    const apiKey = ""; // API Key
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+    
+    const targetInfo = `- 부서: ${department}\n`;
+    const prompt = `회원의 부서: ${department}\n회원의 현재 상황/고민: "${inputText}"`;
+    
+    // AI에게 시그니처 6대 유형을 간결하고 명확하게 인지시킴
+    const systemInstructionText = `당신은 회원의 숨겨진 진심을 섬세하게 파악하고 올바른 상담 방향을 제시하는 수석 힐링 멘토입니다.
+
+[앱의 시그니처 G·R·O·W·T·H 6대 범주]
+- G (Gospel/말씀): 신앙관, 말씀 이해도, 영적 교만, 예배 참석 등
+- R (Relationship/정서 및 관계): 구역원 소통, 소외감, 우울, 번아웃, 상처 등
+- O (Organization/사명 및 조직): 사명감, 헌신, 조직 불만, 전도 부담 등
+- W (World/세상 및 미혹): 세상 유혹, 미디어 중독, 세상 인맥/스펙 우선 등
+- T (Trials/가정 및 핍박): 비신앙 가족의 핍박, 종교 갈등, 부부/자녀 문제 등
+- H (Health/건강 및 환경): 질병, 피로, 경제 위기, 야근/학업 등으로 인한 환경적 제약 등
+
+[출력 양식] (반드시 아래 기호와 마크다운 볼드를 지켜주세요)
+
+**🎯 숨겨진 진심 파악**
+(회원의 말과 행동 이면에 숨겨진 진짜 감정과 필요, 외로움 등을 3~4줄로 깊이 있게 분석)
+
+**💡 추천 세부 유형**
+● **G·R·O·W·T·H 추정 유형 (반드시 총 5개 항목 도출):**
+(위 제시된 6대 범주를 기준으로 회원의 상황을 분석하여 5개의 세부 유형을 도출하세요. 기존 범주에 속하면 "분류기호(이름) - 세부이유" 형태로 적고, 6대 범주에 속하지 않는 완전히 새로운 성격의 문제라면 이름 앞에 **[신규]** 태그를 붙여서 창의적인 세부 유형을 명시해 주세요.)
+
+**🌱 맞춤 상담 방향**
+(어떤 방향으로 대화하고 접근해야 할지 3가지 핵심 포인트를 구체적으로 제시)
+1. (첫 번째 포인트)
+2. (두 번째 포인트)
+3. (세 번째 포인트)
+
+**💡 멘토를 위한 한 줄 조언**
+(멘토가 이 회원을 대할 때 가장 주의하거나 마음에 새겨야 할 핵심 조언 한 문장)
+
+[중요 데이터 연동 지침]
+위의 [출력 양식]에 맞춘 마크다운 텍스트를 먼저 모두 작성한 후, 맨 마지막에 반드시 아래 형식의 JSON 데이터를 마크다운 코드블록(\`\`\`json ... \`\`\`) 안에 작성해주세요.
+\`\`\`json
+{
+  "stage": "${STAGES.join(', ')} 중 가장 적합한 1개",
+  "signal": "green, yellow, red 중 1개 (회원의 위기 수준)",
+  "extractedGrowthTypes": ["마크다운에서 도출한 5개의 세부 유형 이름(신규 태그 포함)을 배열로 추출하여 반드시 5개를 채워주세요"],
+  "greenLights": "signal이 green일 경우 [${SAFE_GROUPS.flatMap(g => g.items).join(', ')}] 중 1~3개 선택한 배열 (없으면 [])",
+  "yellowLights": "signal이 yellow일 경우 [${ISSUE_GROUPS.flatMap(g => g.items).join(', ')}] 중 1~3개 선택한 배열 (없으면 [])",
+  "redLights": "signal이 red일 경우 [${ISSUE_GROUPS.flatMap(g => g.items).join(', ')}] 중 1~3개 선택한 배열 (없으면 [])"
+}
+\`\`\`
+`;
+
+    try {
+      const res = await fetch(url, { 
+        method: "POST", 
+        headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ 
+          contents: [{ role: "user", parts: [{ text: prompt }] }], 
+          systemInstruction: { parts: [{ text: systemInstructionText }] }
+        }) 
+      });
+      const data = await res.json();
+      
+      if (data.candidates && data.candidates[0]) {
+        let rawText = data.candidates[0].content?.parts?.[0]?.text || "";
+        
+        let smartData = {};
+        const jsonMatch = rawText.match(/```json\s*([\s\S]*?)\s*```/);
+        
+        if (jsonMatch) {
+          try {
+            smartData = JSON.parse(jsonMatch[1]);
+          } catch (e) {
+            console.error("JSON 파싱 오류", e);
+          }
+          rawText = rawText.replace(/```json\s*[\s\S]*?\s*```/, '').trim();
+        }
+
+        setResult(rawText);
+        
+        const chatInstruction = systemInstructionText.split('[중요 데이터 연동 지침]')[0];
+        
+        const finalSmartData = {
+          department,
+          inputText,
+          timestamp: Date.now(),
+          ...smartData
+        };
+
+        setChatContext({ targetInfo, initialPrompt: prompt, systemInstruction: chatInstruction, smartData: finalSmartData });
+        onDataExtracted(finalSmartData); // 스마트 연동 자동 발생
+      }
+    } catch (err) {
+      console.error(err);
+      setResult("데이터를 분석하는 중 오류가 발생했습니다.");
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div className="flex flex-col h-full bg-transparent animate-fade-in relative z-10" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="flex-1 overflow-y-auto p-5 pb-12 flex flex-col justify-center">
+        <div className="bg-white p-6 rounded-[28px] shadow-[0_8px_30px_rgba(0,0,0,0.03)] border border-emerald-50 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50/50 rounded-bl-full -z-10"></div>
+          
+          <div className="text-center mb-7 mt-2">
+            <h2 className="text-[19px] font-black text-stone-800 leading-snug mb-3.5 tracking-tight">
+              👋 안녕하세요! <span className="text-emerald-600">멘토님.</span><br/>마음을 들여다볼 준비가 되셨나요?
+            </h2>
+            <p className="text-[13.5px] font-bold text-stone-500 leading-[1.6] break-keep">
+              회원의 사소한 말, 행동, 겪고 있는 고민이나<br/>상황을 들려주시면, <span className="text-emerald-700 bg-emerald-50/80 px-1 rounded">숨겨진 진심 파악</span>과<br/><span className="text-emerald-700 bg-emerald-50/80 px-1 rounded">상담 방향</span>을 바로 찾아드릴게요!
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 mb-4 px-1">
+            <div className="bg-rose-100 text-rose-500 text-[11px] font-black px-2.5 py-1 rounded-full flex items-center gap-1 shadow-sm"><CheckCircle className="w-3 h-3" /> 부서 필수 체크!</div>
+            <div className="flex gap-2.5 text-[12.5px] font-extrabold text-stone-600">
+              {DEPARTMENTS.map(d => {
+                const shortName = d.replace('회', '');
+                return (
+                <button key={d} onClick={() => setDepartment(d)} className="flex items-center gap-1.5 transition-colors group">
+                  <div className={`w-3.5 h-3.5 rounded border flex items-center justify-center transition-all shadow-sm ${department === d ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-stone-300 bg-white group-hover:border-emerald-300'}`}>
+                    {department === d && <CheckCircle className="w-2.5 h-2.5" strokeWidth={3} />}
+                  </div>
+                  <span className={department === d ? 'text-emerald-700' : ''}>{shortName}</span>
+                </button>
+              )})}
+            </div>
+          </div>
+
+          <div className="relative bg-[#F4FBFA] rounded-2xl border border-emerald-100/70 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500/20 focus-within:border-emerald-300 transition-all shadow-inner">
+            <textarea className="w-full p-4 pb-14 text-[14px] text-stone-800 bg-transparent outline-none resize-none min-h-[160px] placeholder-stone-400 font-medium leading-relaxed" placeholder="멘티의 고민을 편하게 입력하세요..." value={inputText} onChange={e => setInputText(e.target.value)} />
+            <div className="absolute bottom-3 right-3 flex items-center gap-2">
+              <button onClick={toggleListening} className={`w-[38px] h-[38px] flex items-center justify-center rounded-full shadow-sm border transition-colors ${isListening ? 'bg-rose-100 text-rose-500 border-rose-200 animate-pulse' : 'bg-white text-stone-400 hover:text-emerald-600 border-stone-200/60'}`}><Mic className="w-4 h-4" /></button>
+              <button onClick={handleGenerate} disabled={loading || !inputText.trim() || !department} className="w-[38px] h-[38px] flex items-center justify-center bg-[#D1D5DB] text-stone-500 disabled:opacity-50 [&:not(:disabled)]:bg-stone-800 [&:not(:disabled)]:text-white rounded-[14px] shadow-sm transition-colors active:scale-95">
+                {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin"></div> : <Send className="w-4 h-4 ml-0.5" />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {showResultOverlay && (
+        <ResultOverlay initialResult={result} loading={loading} onBack={() => setShowResultOverlay(false)} chatContext={chatContext} onSaveResult={onSaveResult} />
+      )}
+    </div>
+  );
+}
+
+// ==========================================
+// 탭 1: 가이드 
+// ==========================================
+function GuideScreen() {
+  const [subTab, setSubTab] = useState('usage');
+
+  return (
+    <div className="flex flex-col h-full bg-[#FDFCF8] animate-fade-in z-10 relative" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="p-4 pb-2 bg-white shrink-0 border-b border-stone-100">
+        <div className="flex bg-stone-100/70 p-1 rounded-xl shadow-sm">
+          <button onClick={() => setSubTab('usage')} className={`flex-1 py-2 text-[12px] font-bold rounded-lg transition-all ${subTab === 'usage' ? 'bg-white text-emerald-900 shadow-[0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-emerald-50' : 'text-stone-500 hover:text-stone-700'}`}>앱 사용법</button>
+          <button onClick={() => setSubTab('counseling_method')} className={`flex-1 py-2 text-[12px] font-bold rounded-lg transition-all ${subTab === 'counseling_method' ? 'bg-white text-emerald-900 shadow-[0_2px_8px_rgba(0,0,0,0.04)] ring-1 ring-emerald-50' : 'text-stone-500 hover:text-stone-700'}`}>심방 상담법</button>
+        </div>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-5 pb-10 space-y-5">
+        {subTab === 'usage' ? (
+          <div className="space-y-6">
+            <div className="bg-gradient-to-br from-emerald-800 to-emerald-900 p-6 rounded-2xl text-white shadow-[0_8px_20px_rgba(6,78,59,0.15)] border border-emerald-700">
+              <h2 className="text-[16px] font-extrabold mb-3 flex items-center"><Star className="w-5 h-5 mr-2 text-yellow-300 fill-yellow-300"/> 작은 목자를 위한 심방 필수템</h2>
+              <p className="text-[13px] text-emerald-100 mb-4 font-bold">왜 이 시스템을 사용해야 할까요?</p>
+              <ul className="text-[12.5px] text-emerald-50 space-y-3 leading-snug break-keep">
+                <li className="flex items-start"><span className="mr-2 mt-0.5">🔹</span><span><strong className="text-white">객관적 영적 진단:</strong> 주관적 판단의 한계를 넘어 멘티의 상황과 기질을 입체적으로 분석합니다.</span></li>
+                <li className="flex items-start"><span className="mr-2 mt-0.5">🔹</span><span><strong className="text-white">골든타임 확보:</strong> 흔들리거나 탈락 위기에 처한 영혼에게 지체 없이 가장 정확한 처방을 내릴 수 있습니다.</span></li>
+                <li className="flex items-start"><span className="mr-2 mt-0.5">🔹</span><span><strong className="text-white">맞춤형 소통 전략:</strong> 대상자의 성향에 꼭 맞춘 대화법으로 굳게 닫힌 마음의 문을 빠르게 엽니다.</span></li>
+              </ul>
+            </div>
+
+            {/* --- 앱 사용 단계별 가이드 --- */}
+            <div>
+              <div className="flex items-center mb-3 px-1">
+                <h2 className="text-[15px] font-black text-stone-800 flex items-center gap-1.5"><Crown className="w-4 h-4 text-emerald-700"/> 앱 사용 단계별 가이드</h2>
+              </div>
+              <div className="space-y-4">
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-stone-900 text-[14px] mb-4 flex items-center"><span className="bg-stone-800 text-white w-6 h-6 rounded-full flex items-center justify-center mr-2 text-[12px] font-black shadow-sm">1</span> Reading 진단 및 음성 입력</h3>
+                  <div className="ml-8 space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <p>멘티의 소속 부서를 선택하고 겪고 있는 고민을 입력하세요. <strong className="text-emerald-700">🎙️마이크 버튼</strong>을 누르면 음성으로도 쉽고 빠르게 입력할 수 있습니다.</p>
+                    <p className="bg-stone-50 p-2.5 rounded-lg border border-stone-100"><strong className="text-emerald-700">숨겨진 진심 파악:</strong> 겉으로 드러난 말 이면의 진짜 감정을 분석하고, <strong className="text-stone-800">5가지 G·R·O·W·T·H 세부 유형</strong>을 즉시 도출해 냅니다.</p>
+                  </div>
+                </div>
+                
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-stone-900 text-[14px] mb-4 flex items-center"><span className="bg-stone-800 text-white w-6 h-6 rounded-full flex items-center justify-center mr-2 text-[12px] font-black shadow-sm">2</span> 퍼스널 코칭 스마트 연동</h3>
+                  <div className="ml-8 space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <p>Reading 분석 후 상단의 <strong className="text-stone-800">퍼스널 코칭</strong> 탭으로 이동하면, 앞서 분석된 추천 요소들이 폼에 <strong className="text-emerald-700">자동으로 세팅(스마트 연동)</strong>됩니다.</p>
+                    <div className="bg-stone-50 p-3 rounded-xl border border-stone-100">
+                      <p className="text-[12px] text-slate-800 font-extrabold mb-1">💡 6대 유형 (G·R·O·W·T·H) 직접 조정</p>
+                      <p className="text-[11.5px] text-slate-600 leading-relaxed break-keep">
+                        스마트 연동된 항목 외에도 멘토가 판단한 추가 요소를 자유롭게 더하거나 뺄 수 있습니다. (안전/초록, 관심/노랑, 회복/빨강 단계별 선택)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-slate-900 text-[14px] mb-4 flex items-center">
+                    <span className="bg-slate-800 text-white w-6 h-6 rounded-full flex items-center justify-center mr-2 text-[12px] font-black shadow-sm">3</span> 멘토 의견 반영 및 코칭 생성
+                  </h3>
+                  <div className="ml-8 space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <p>퍼스널 코칭 하단의 5번 항목에 <strong className="text-emerald-700">멘토의 추가 의견 및 코칭 방향</strong>을 적어주세요. (마이크 아이콘으로 음성 입력 가능)</p>
+                    <p>이후 우측 하단의 <strong className="text-stone-800">별(✨) 버튼</strong>을 누르면 멘토의 의도가 완벽하게 반영된 초정밀 맞춤 코칭 가이드가 생성됩니다.</p>
+                    <p className="text-[11.5px] text-emerald-700 font-bold bg-emerald-50 px-2.5 py-1.5 rounded-lg inline-block border border-emerald-100 shadow-sm">🎁 생성된 결과의 미션과 시크릿 팁은 클릭해서 열어보세요!</p>
+                  </div>
+                </div>
+
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-slate-900 text-[14px] mb-4 flex items-center">
+                    <span className="bg-slate-800 text-white w-6 h-6 rounded-full flex items-center justify-center mr-2 text-[12px] font-black shadow-sm">4</span> 자료 보관 및 병합 다운로드
+                  </h3>
+                  <div className="ml-8 space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <p>진단 결과 하단의 <strong className="text-emerald-700">보관함에 담기</strong> 버튼을 누르면 헤더 우측 상단의 보관함(🗃️)에 자료가 차곡차곡 저장됩니다.</p>
+                    <p>보관함을 열어 여러 자료를 다중 선택한 뒤, 하단 버튼을 눌러 <strong className="text-[#1e3a8a]">Word(.doc)</strong>나 <strong className="text-[#be123c]">PDF(.pdf)</strong> 문서로 한 번에 병합 다운로드할 수 있습니다.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* --- 대상별 맞춤 활용법 --- */}
+            <div className="pt-2 border-t border-stone-200">
+              <div className="flex items-center mb-4 px-1">
+                <h2 className="text-[15px] font-black text-stone-800 flex items-center gap-1.5"><Target className="w-4 h-4 text-emerald-700"/> 대상별 맞춤 활용법</h2>
+              </div>
+              <div className="space-y-4">
+                {/* 멘티 활용법 */}
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-stone-900 text-[14px] mb-4 flex items-center"><Sprout className="w-4 h-4 mr-1.5 text-emerald-600"/> 멘티 (Mentee) : 매일의 영적 돌봄</h3>
+                  <div className="space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❶ 오늘의 한 줄 위로 전달</p>
+                      <p>멘티의 짧은 근황을 앱에 입력해 얻은 <strong className="text-emerald-700">'말씀 처방'</strong>과 <strong className="text-emerald-700">'공감 문구'</strong>를 매일 아침 카카오톡으로 가볍게 보내주며 하루를 응원합니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❷ 맞춤형 데일리 미션 제공</p>
+                      <p>생성된 <strong className="text-emerald-700">'추가 미션 제안'</strong> 중 멘티가 가장 쉽게 성공할 수 있는 1가지를 골라 오늘의 소소한 실천 미션으로 제안하여 성취감을 줍니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❸ 숨겨진 마음을 읽는 맞춤 기도</p>
+                      <p>앱이 분석한 <strong className="text-emerald-700">'숨겨진 진심 파악'</strong> 결과를 바탕으로, 멘티가 겉으로 말하지 못한 진짜 아픔을 품고 대신 기도해 주며 기도 제목을 부드럽게 공유합니다.</p>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* 멘토 활용법 */}
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-stone-900 text-[14px] mb-4 flex items-center"><UserCog className="w-4 h-4 mr-1.5 text-emerald-600"/> 멘토 (구역장) : 심방 및 관계 형성</h3>
+                  <div className="space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❶ 심방 전 사전 시뮬레이션</p>
+                      <p>어려운 멘티를 만나기 전, 멘티의 상황과 나의 기질을 입력하여 앱이 제안하는 <strong className="text-emerald-700">'5단계 상담 심방법'</strong> 스크립트를 미리 소리 내어 읽어보며 마인드컨트롤을 합니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❷ 위기 징후 조기 발견 및 대응</p>
+                      <p>일상적인 대화 속에서 이상함을 느낄 때, Reading 진단으로 <strong className="text-emerald-700">노랑(관심)/빨강(회복) 징후</strong>를 조기에 캐치하고 앱이 알려주는 '1차/2차 도움' 조치를 즉각 실행합니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❸ 심방 결과 보고서 자동화</p>
+                      <p>심방을 마친 후, 분석받았던 내용과 조치 사항을 <strong className="text-emerald-700">자료 보관함에 담고 문서로 추출</strong>하여 정확하고 객관적인 부서 보고 자료로 쉽게 활용합니다.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 부서 활용법 */}
+                <div className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+                  <h3 className="font-bold text-stone-900 text-[14px] mb-4 flex items-center"><Target className="w-4 h-4 mr-1.5 text-emerald-600"/> 부서 : 사명자 교육 및 관리</h3>
+                  <div className="space-y-3 text-[12.5px] text-stone-600 leading-relaxed break-keep">
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❶ 신임 사명자(구역장) 실전 교육</p>
+                      <p>경험이 부족한 신임 구역장들에게 특정 가상 사례를 앱에 입력하게 한 뒤, 도출된 <strong className="text-emerald-700">'심방 Tip'과 대화 스크립트</strong>를 교재 삼아 롤플레잉(역할극) 훈련을 진행합니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❷ 부서 내 주요 위기 사례 스터디</p>
+                      <p>부서 내에서 자주 발생하는 문제들을 진단하여 도출된 객관적인 <strong className="text-emerald-700">즉각 대응 가이드(2차 도움)</strong>를 임원진과 함께 스터디하며 대처 매뉴얼을 통일합니다.</p>
+                    </div>
+                    <div className="bg-stone-50 p-3.5 rounded-xl border border-stone-200/60">
+                      <p className="font-extrabold text-emerald-800 mb-1">❸ 부서 맞춤형 양육 데이터베이스 구축</p>
+                      <p>앱의 <strong className="text-emerald-700">병합 다운로드(Word/PDF)</strong> 기능을 활용하여, 다양한 우수 코칭 사례들을 하나로 묶어 우리 부서만의 '맞춤형 양육 백과사전'을 편찬합니다.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <div className="bg-white rounded-2xl p-6 shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+              <h3 className="font-extrabold text-stone-900 text-[15px] mb-5 flex items-center"><HeartHandshake className="w-5 h-5 mr-2 text-emerald-700"/> 🐑 맞춤 심방 5단계 로드맵</h3>
+              <p className="text-[12px] text-stone-500 mb-6 leading-relaxed break-keep">퍼스널 코칭 탭에서 생성되는 <strong className="text-stone-700">'5단계 상담 대화법'</strong> 스크립트는 아래의 흐름과 목적으로 구성됩니다. 흐름을 이해하고 대화에 임해 보세요.</p>
+              
+              <div className="space-y-6 relative before:absolute before:inset-y-2 before:left-[11px] before:w-0.5 before:bg-emerald-100">
+                <div className="relative pl-6">
+                  <div className="absolute left-0 top-1 w-[24px] h-[24px] bg-emerald-800 rounded-full flex items-center justify-center text-white font-black text-[11px] shadow-sm z-10 -translate-x-3">1</div>
+                  <h4 className="font-bold text-[13px] text-stone-900 mb-1.5 flex items-center">공감 <span className="text-emerald-700 font-medium text-[11.5px] ml-1.5">(이해와 공감)</span></h4>
+                  <p className="text-[12px] text-stone-600 leading-relaxed break-keep">마음의 문을 여는 첫걸음입니다. 어떤 상황이든 절대 가르치려 하거나 정죄하지 말고, 무조건적인 수용과 경청으로 <strong className="text-emerald-700">"나는 온전히 네 편이야"</strong>라는 강력한 안정감을 심어줍니다.</p>
+                  <div className="mt-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/60 relative shadow-inner">
+                    <div className="absolute -left-0.5 top-4 w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                    <p className="text-[11.5px] text-emerald-700 font-extrabold mb-1.5">🗣️ 이렇게 말해보세요</p>
+                    <p className="text-[12px] text-stone-600 leading-relaxed italic break-keep">"요즘 회사 일에 육아까지 겹쳐서 몸도 마음도 정말 많이 지쳤겠어요. 그동안 티도 못 내고 혼자 묵묵히 견뎌내느라 얼마나 힘들었을지 생각하면 제 마음이 다 아프네요."</p>
+                  </div>
+                </div>
+                <div className="relative pl-6">
+                  <div className="absolute left-0 top-1 w-[24px] h-[24px] bg-emerald-800 rounded-full flex items-center justify-center text-white font-black text-[11px] shadow-sm z-10 -translate-x-3">2</div>
+                  <h4 className="font-bold text-[13px] text-stone-900 mb-1.5 flex items-center">결핍 <span className="text-emerald-700 font-medium text-[11.5px] ml-1.5">(질문과 진단)</span></h4>
+                  <p className="text-[12px] text-stone-600 leading-relaxed break-keep">부드러운 질문을 던져 표면적인 불만(결석, 짜증 등) 이면에 숨겨진 <strong className="text-emerald-700">진짜 원인과 결핍</strong>(외로움, 인정 욕구, 극심한 피로 등)을 섬세하게 찾아내고 짚어줍니다.</p>
+                  <div className="mt-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/60 relative shadow-inner">
+                    <div className="absolute -left-0.5 top-4 w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                    <p className="text-[11.5px] text-emerald-700 font-extrabold mb-1.5">🗣️ 이렇게 말해보세요</p>
+                    <p className="text-[12px] text-stone-600 leading-relaxed italic break-keep">"단순히 일정이 바빠서 모임에 못 나오는 것보다도, 어쩌면 마음 한구석에 '내가 이렇게 힘들 때 아무도 알아주지 않는다'는 외로움이나 서운함이 더 크게 자리 잡고 있었던 건 아닐까요?"</p>
+                  </div>
+                </div>
+                <div className="relative pl-6">
+                  <div className="absolute left-0 top-1 w-[24px] h-[24px] bg-emerald-800 rounded-full flex items-center justify-center text-white font-black text-[11px] shadow-sm z-10 -translate-x-3">3</div>
+                  <h4 className="font-bold text-[13px] text-stone-900 mb-1.5 flex items-center">전환 <span className="text-emerald-700 font-medium text-[11.5px] ml-1.5">(시각 전환)</span></h4>
+                  <p className="text-[12px] text-stone-600 leading-relaxed break-keep">현실의 문제 상황 자체에 갇혀 있는 멘티의 시선을 부드럽게 환기시킵니다. <strong className="text-emerald-700">하나님과 말씀 안에서 자신의 가치</strong>를 새롭게 바라볼 수 있도록 돕는 단계입니다.</p>
+                  <div className="mt-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/60 relative shadow-inner">
+                    <div className="absolute -left-0.5 top-4 w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                    <p className="text-[11.5px] text-emerald-700 font-extrabold mb-1.5">🗣️ 이렇게 말해보세요</p>
+                    <p className="text-[12px] text-stone-600 leading-relaxed italic break-keep">"지금 당장은 눈앞의 막막한 현실 때문에 숨이 막히겠지만, 이 고단하고 흔들리는 시간조차도 하나님께서 자매님을 더 단단하고 귀하게 빚어 가시는 사랑의 과정으로 바라보면 어떨까요?"</p>
+                  </div>
+                </div>
+                <div className="relative pl-6">
+                  <div className="absolute left-0 top-1 w-[24px] h-[24px] bg-emerald-800 rounded-full flex items-center justify-center text-white font-black text-[11px] shadow-sm z-10 -translate-x-3">4</div>
+                  <h4 className="font-bold text-[13px] text-stone-900 mb-1.5 flex items-center">해결 <span className="text-emerald-700 font-medium text-[11.5px] ml-1.5">(말씀 처방)</span></h4>
+                  <p className="text-[12px] text-stone-600 leading-relaxed break-keep">딱딱한 교리 주입이나 뻔한 결론(천국/영생)이 아닌, 멘티의 현실적인 고충을 직접적으로 위로하고 어루만져 줄 수 있는 <strong className="text-emerald-700">생명력 있는 지혜의 말씀</strong>을 일상의 언어로 따뜻하게 나눕니다.</p>
+                  <div className="mt-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/60 relative shadow-inner">
+                    <div className="absolute -left-0.5 top-4 w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                    <p className="text-[11.5px] text-emerald-700 font-extrabold mb-1.5">🗣️ 이렇게 말해보세요</p>
+                    <p className="text-[12px] text-stone-600 leading-relaxed italic break-keep">"다윗도 사망의 음침한 골짜기를 지날 때 두려워하지 않았던 건 목자 되신 하나님이 곁에 계심을 믿었기 때문이잖아요. 우리도 지금의 이 힘든 골짜기를 주님이 주시는 위로의 말씀에 기대어 한 걸음씩 같이 걸어 나가 보아요."</p>
+                  </div>
+                </div>
+                <div className="relative pl-6">
+                  <div className="absolute left-0 top-1 w-[24px] h-[24px] bg-emerald-800 rounded-full flex items-center justify-center text-white font-black text-[11px] shadow-sm z-10 -translate-x-3">5</div>
+                  <h4 className="font-bold text-[13px] text-stone-900 mb-1.5 flex items-center">제안 <span className="text-emerald-700 font-medium text-[11.5px] ml-1.5">(결론과 제안)</span></h4>
+                  <p className="text-[12px] text-stone-600 leading-relaxed break-keep">대화의 훈훈한 여운을 실천으로 이어갑니다. 당장 부담스러운 헌신이나 담당자 연결이 아닌, 멘티가 오늘 바로 할 수 있는 아주 <strong className="text-emerald-700">작고 확실한 미션</strong>을 제안하여 소소한 성취감을 줍니다.</p>
+                  <div className="mt-3 bg-stone-50 p-3.5 rounded-xl border border-stone-200/60 relative shadow-inner">
+                    <div className="absolute -left-0.5 top-4 w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                    <p className="text-[11.5px] text-emerald-700 font-extrabold mb-1.5">🗣️ 이렇게 말해보세요</p>
+                    <p className="text-[12px] text-stone-600 leading-relaxed italic break-keep">"거창하게 무엇을 결심하기보다는, 오늘 밤 잠들기 전에 아주 짧게라도 좋으니 나를 위해 기도해 주시는 하나님께 '오늘 하루도 수고했다'고 스스로를 다독이는 감사 일기 한 줄만 써보는 건 어떨까요?"</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 2: G·R·O·W·T·H 포인트 */}
+            <div className="bg-white p-6 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+               <h3 className="font-extrabold text-stone-900 text-[15px] mb-4 flex items-center">
+                <Compass className="w-5 h-5 mr-2 text-emerald-700"/> G·R·O·W·T·H 포인트란?
+              </h3>
+              <div className="space-y-4">
+                <div>
+                   <p className="text-[11.5px] text-stone-600 leading-relaxed break-keep bg-stone-50 p-4 rounded-xl border border-stone-100">AI가 분석한 결과를 바탕으로 멘토링 방향을 잃지 않도록 제공되는 <strong className="text-emerald-700">사명자용 코칭 나침반</strong>입니다. 오늘 대화의 거시적인 목적지와 단계별 로드맵을 명확히 설정해 주어 상담이 산으로 가지 않게 잡아줍니다.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Section 3: 퍼스널 라이프 가이드 */}
+            <div className="bg-white p-6 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+              <div className="space-y-4">
+                <div>
+                   <h3 className="font-extrabold text-stone-900 text-[15px] mb-4 flex items-center"><Leaf className="w-5 h-5 mr-2 text-emerald-700"/> 퍼스널 라이프 가이드 활용</h3>
+                   <p className="text-[11.5px] text-stone-600 leading-relaxed break-keep bg-stone-50 p-4 rounded-xl border border-stone-100">단순히 신앙적인 조언에만 머물지 마세요. 대상자의 <strong className="text-emerald-700">시간 관리, 건강, 가족, 인간관계, 마음(멘탈) 케어</strong> 등 일상과 현실 전반을 종합적으로 돌봐주는 전인적 멘토링 지침입니다.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ==========================================
+// 탭 2: 퍼스널 코칭 (초정밀 진단 폼)
+// ==========================================
+function CounselingScreen({ smartLinkData, isActive, onSaveResult }) {
+  const [formData, setFormData] = useState({
+    department: '', stage: '', greenLights: [],
+    yellowLights: [], redLights: [],
+    extractedGrowthTypes: [],
+    mbti: '', enneagram: '', disc: '',
+    mentorMbti: '', mentorEnneagram: '', mentorDisc: ''
+  });
+  const [activeSignal, setActiveSignal] = useState('green');
+  const [inputText, setInputText] = useState('');
+  const [mentorOpinion, setMentorOpinion] = useState('');
+  const { isListening, toggleListening } = useSpeechToText(setInputText);
+  
+  const [result, setResult] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [showResultOverlay, setShowResultOverlay] = useState(false);
+  const [chatContext, setChatContext] = useState({ targetInfo: '', initialPrompt: '', systemInstruction: '' });
+  
+  const [lastAppliedTimestamp, setLastAppliedTimestamp] = useState(null);
+
+  useEffect(() => {
+    if (smartLinkData && isActive && smartLinkData.timestamp !== lastAppliedTimestamp) {
+      setFormData(prev => ({
+        ...prev,
+        department: smartLinkData.department || prev.department,
+        stage: smartLinkData.stage || prev.stage,
+        extractedGrowthTypes: smartLinkData.extractedGrowthTypes || [],
+        greenLights: smartLinkData.greenLights || [],
+        yellowLights: smartLinkData.yellowLights || [],
+        redLights: smartLinkData.redLights || []
+      }));
+      const validSignal = ['green', 'yellow', 'red'].includes(smartLinkData.signal) ? smartLinkData.signal : 'green';
+      setActiveSignal(validSignal);
+      setInputText(smartLinkData.inputText || '');
+      setLastAppliedTimestamp(smartLinkData.timestamp);
+    }
+  }, [smartLinkData, isActive, lastAppliedTimestamp]);
+
+  const handleMultiSelect = (field, item) => {
+    setFormData(prev => {
+      const list = prev[field] || [];
+      if (list.includes(item)) return { ...prev, [field]: list.filter(i => i !== item) };
+      if (list.length >= 8) { alert("최대 8개까지만 선택할 수 있습니다."); return prev; }
+      return { ...prev, [field]: [...list, item] };
+    });
+  };
+
+  const handleGenerate = async () => {
+    if (!formData.department || !formData.stage) return alert("부서를 먼저 선택해주세요.");
+    if (formData.greenLights.length === 0 && formData.yellowLights.length === 0 && formData.redLights.length === 0 && (!formData.extractedGrowthTypes || formData.extractedGrowthTypes.length === 0)) return alert("최소 한 개 이상의 G·R·O·W·T·H 요소를 선택하거나 리딩 분석 결과가 필요합니다.");
+    if (!inputText.trim()) return alert("멘티의 상황을 텍스트 박스에 적어주세요.");
+
+    setLoading(true);
+    setShowResultOverlay(true);
+    setResult('');
+
+    const apiKey = ""; // API Key
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+    
+    const targetInfo = `
+- 소속 부서: ${formData.department}
+- 신앙 성장 단계: ${formData.stage}
+- 멘티 기질: ${[formData.mbti, formData.enneagram, formData.disc].filter(Boolean).join(', ') || '정보 없음'}
+- 멘토 기질: ${[formData.mentorMbti, formData.mentorEnneagram, formData.mentorDisc].filter(Boolean).join(', ') || '정보 없음'}
+- 안전(초록): ${formData.greenLights.join(', ') || '없음'}
+- 관심(노랑): ${formData.yellowLights.join(', ') || '없음'}
+- 회복(빨강): ${formData.redLights.join(', ') || '없음'}
+- 리딩 분석 추정 유형: ${formData.extractedGrowthTypes && formData.extractedGrowthTypes.length > 0 ? formData.extractedGrowthTypes.join(', ') : '없음'}
+- 멘토의 사전 의견/코멘트: ${mentorOpinion || '없음'}
+    `;
+
+    const prompt = `멘티 정보: ${targetInfo}\n\n멘티의 현재 상황: "${inputText}"\n\n${mentorOpinion ? `멘토의 추가 의견/요청사항: "${mentorOpinion}"` : ''}`;
+    
+    const systemInstruction = `당신은 지친 성도들의 마음을 따뜻하게 위로하고 올바른 삶과 신앙의 길로 인도하는 수석 힐링 멘토입니다. 
+주어진 멘티의 정보 및 상황과 멘토의 성격 기질을 함께 분석하여 [출력 양식]에 맞춰 완벽한 맞춤형 코칭 가이드를 작성하세요.
+
+[상황 및 단계별 맞춤 분석]
+- 대상자의 신앙 성장 지수(E~A단계)를 고려하여 답변의 깊이와 책임을 조절하세요. 
+  *(특히 'E 새 신자' 단계일 경우, 낯선 교회 생활에 부담을 느끼지 않도록 종교적인 무거운 단어를 최소화하고 아주 쉽고 다정하게 환영하며 눈높이를 맞춘 언어를 사용하세요.)*
+- ⚠️필수 반영 1: 대상자가 선택한 강점(안전)이나 위기 요소가 여러 개일 경우, 누락되는 것 없이 입력된 모든 요소를 철저히 파악하여 멘토링 내용(대화 방향, 대본, 팁 등)에 골고루 융합하여 작성하세요.
+- ⚠️필수 반영 2: 멘토의 추가 의견/요청사항이 입력된 경우, 해당 의견의 의도를 최우선으로 반영하여 전체 대본과 코칭 방향을 작성하세요.
+- 대상자의 현재 영적 건강 상태(초록:안전 / 노랑:관심 / 빨강:회복)에 따라 답변 수위를 완벽하게 조절하세요. 
+
+[핵심 원칙: 편안한 눈높이 신앙 및 라이프 코칭]
+- ⚠️금지 1: 마 11:28 ("수고하고 무거운 짐 진 자들아") 같은 뻔하고 식상한 성구를 기계적으로 사용하지 마세요. 대신 멘티의 구체적 상황(갈등, 건강, 재정, 번아웃 등)에 깊이 와닿는 새롭고 다채로운 지혜의 성구를 1~2개만 신중하게 찾아 인용하세요.
+- ⚠️금지 2: 매번 계 21장(천국, 영생)으로 획일적인 결론을 내리지 마세요. 대상자의 고충에 맞춰 '인내, 소망, 지혜, 연단, 평안' 등 다양한 신앙적 가이드로 결론을 맺으세요.
+- ⚠️금지 3: 특정 직분자에게 책임을 넘기거나 찾아가라는 제안을 절대 하지 마세요. 오직 이 실천할 수 있는 현실적 행동만 제안하세요.
+- 대본의 주된 내용은 멘티의 현실적인 상황에 대한 깊은 공감과 위로입니다. 교리를 억지로 주입하지 말고 따뜻한 사람의 언어로 다가가세요.
+
+[출력 양식] (반드시 아래 순서, 기호, 마크다운 **볼드**를 그대로 지켜서 출력하세요. 가장 먼저 요약 및 핵심 방향을 출력해야 합니다. 대괄호[]는 쓰지 마세요.)
+
+**🎯 요약 및 핵심 방향**
+(입력받은 상황, 다수의 위기/안전 요소, 기질을 모두 종합하여 멘티의 상태를 요약하고, 어떤 방향으로 대화를 이끌어야 할지 2~3줄로 명확히 제시)
+
+**🌱 G·R·O·W·T·H 포인트**
+(대상자의 신앙적, 내면적 성장을 이끌어내기 위한 세분화된 코칭 방향성을 5단계로 명확하게 제시하세요. 각 단계는 번호와 텍스트로만 적어주세요.)
+1. (1단계 방향성 내용)
+2. (2단계 방향성 내용)
+3. (3단계 방향성 내용)
+4. (4단계 방향성 내용)
+5. (5단계 방향성 내용)
+
+${formData.stage.includes('E 새 신자') ? `**👶 새 신자 눈높이 멘토링**
+(이제 막 신앙을 시작한 새 신자의 눈높이에 맞춰, 낯선 환경에 잘 정착하고 신앙의 기초를 다질 수 있도록 돕는 사명자용 코칭 가이드를 3단계로 명확하게 제시하세요. 괄호를 쓰지 말고 번호와 텍스트로만 적어주세요.)
+1. (1단계 방향성 내용)
+2. (2단계 방향성 내용)
+3. (3단계 방향성 내용)\n\n` : ''}**💬 5단계 상담 심방법**
+(친한 언니/동생처럼 자연스럽고 다정한 구어체 "~했어요, ~하시죠" 사용. 억지스러운 교리 설명보다는 깊은 공감과 위로를 중심으로 작성)
+**1. 공감-이해와 공감**: "..."
+**2. 결핍-질문과 진단**: "..."
+**3. 전환-시각 전환**: "..."
+**4. 해결-말씀 처방**: 
+(반드시 2~3단락 이상으로 나누어 작성하고, 각 단락 앞에는 내용에 맞는 **소제목**을 적어주세요. 뻔한 천국/영생 결론을 피하고, 멘티의 현실적 고충을 어루만질 수 대화체로 자연스럽게 인용하세요.)
+
+**첫 번째 소제목**
+"..."
+
+**두 번째 소제목**
+"..."
+
+**5. 제안-결론과 제안**: "..." (담당자에게 가보자는 내용 절대 금지. 예: 따뜻한 차 한잔하며 5분 묵상, 감사 일기 한 줄 쓰기 등 멘티의 상황과 기질에 맞는 현실적이고 다채로운 행동 제안 1가지를 대사 형태로 작성)
+
+**📌 추가 미션 제안 5가지 (선택 사항)**
+(상담 제안 금지. 멘티가 가볍게 선택하고 실천할 수 있는 현실적이고 다양한 행동 지침 5가지를 단답형으로 제시)
+• (행동 제안 1)
+• (행동 제안 2)
+• (행동 제안 3)
+• (행동 제안 4)
+• (행동 제안 5)
+
+${formData.yellowLights.length > 0 || formData.redLights.length > 0 || (formData.extractedGrowthTypes && formData.extractedGrowthTypes.length > 0) ? `
+**🚨 즉각 대응**
+(노랑/관심 또는 빨강/회복 위기 단계에 해당하는 대상자이므로, 대상자의 부서와 처한 위기 상황에 맞춰 취해야 할 조치를 1차 도움, 2차 도움으로 나누어 각각 3가지씩 구체적으로 제시하세요. 대상자의 상황이 당장 개입이 필요한 매우 긴급하고 위험한 사안일 경우, 해당 항목 내용 끝에 ' 🚨 긴급' 표시를 반드시 추가해주세요. 특정 직책 명칭이나 '구역장 선에서', '부서 차원에서', '예시' 등의 설명적 단어는 절대 쓰지 말고 바로 본론적인 조치 내용만 작성하세요. 각 항목 앞에는 반드시 굵은 동그라미 번호 ❶, ❷, ❸을 사용하세요.)
+
+**🚩 1차 도움:**
+(구역장(셀리더)이 즉시 실천할 수 있는 현실적/심리적 케어 및 직접 할 수 있는 일 위주)
+❶ (내용)
+❷ (내용)
+❸ (내용)
+
+**🚩 2차 도움:**
+(시간을 두고 장기적으로 도와줄 부분이나 부서 및 교회 차원의 지원 방안 위주)
+❶ (내용)
+❷ (내용)
+❸ (내용)\n\n` : ''}**💡 심방 Tip**
+
+**🤝 관계 형성 방법**
+(각 항목 앞에 반드시 큰 동그라미 '●' 기호를 사용하고, 소제목은 마크다운 ** **을 사용해 굵은 검정 글씨로 강조하세요)
+● **논리적 설득 금지:** (상황과 기질에 맞춘 구체적 설명)
+● **사명자로서의 예우:** (상황과 기질에 맞춘 구체적 설명)
+● **비언어적 지지:** (상황과 기질에 맞춘 구체적 설명)
+(필요하다면 기질에 맞춘 1~2개 맞춤 접근법을 추가로 작성)
+
+**💖 좋아하는 사람 유형**
+(각 순위 앞에 작은 동그라미 '•' 기호를 붙이세요)
+• 1순위: (설명)
+• 2순위: (설명)
+• 3순위: (설명)
+
+**👍 좋아하는 것 10가지**
+(숫자 1, 2, 3을 절대 쓰지 마세요. 각 항목은 작은 동그라미 '•' 기호와 내용에 어울리는 이모지로 시작하세요.)
+• (내용)
+• (내용)
+...
+
+**🚫 싫어하는 것 10가지**
+(숫자 1, 2, 3을 절대 쓰지 마세요. 각 항목은 작은 동그라미 '•' 기호와 내용에 어울리는 이모지로 시작하세요.)
+• (내용)
+• (내용)
+...
+
+**🌿 퍼스널 라이프 가이드**
+(신앙을 넘어 대상자의 일상과 현실을 돌보는 맞춤형 생활 가이드를 아래 5가지 항목으로 상세히 제시해 주세요. 숫자 대신 🔹 기호를 사용하세요.)
+🔹 **시간 관리:** (예: 바쁜 일상 속 자투리 시간 활용법, 휴식 시간 확보 등)
+🔹 **건강 관리:** (예: 기질과 상황에 맞는 운동, 수면, 식습관 조언 등)
+🔹 **가족 관계:** (예: 비신앙 가족과의 갈등 해소법, 대화 팁 등)
+🔹 **인간 관계:** (예: 스트레스받는 관계 대처법, 경계선 설정 등)
+🔹 **마음 관리:** (예: 번아웃, 우울감 극복을 위한 멘탈 케어 방법 등)
+
+${(formData.mentorMbti || formData.mentorEnneagram || formData.mentorDisc) ? `
+**🦸 멘토 전용 맞춤 가이드**
+(입력된 멘토의 성격 기질을 바탕으로 아래 항목을 작성하세요. [멘토기질]에는 실제 멘토의 대표 기질 조합을 적어주세요. 예: ESTJ-D)
+
+**🛡️ [멘토기질] 멘토만이 줄 수 있는 3가지 특별한 감동**
+(멘토 특유의 강점을 활용해 현재 멘티의 상황에서 줄 수 있는 특별한 감동 포인트 3가지)
+1. (내용) - **감동 포인트:** (설명)
+2. (내용) - **감동 포인트:** (설명)
+3. (내용) - **감동 포인트:** (설명)
+
+**💬 [멘토기질] 멘토를 위한 전용 대화 대본**
+(멘토의 기질적 특성이 자연스럽게 묻어나면서도 멘티의 마음을 따뜻하게 열어주는 맞춤형 대화 대본)
+"..."
+
+**💡 [멘토기질] 멘토가 주의할 점 (Self-Check)**
+(멘토의 성향상 무의식적으로 멘티에게 부담을 주거나 실수할 수 있는 부분 3가지)
+• (내용)
+• (내용)
+• (내용)
+
+**🔗 [멘토기질] 멘토를 위한 끈끈한 관계 형성 Tip**
+(멘토와 멘티의 기질 조합을 분석하여, 두 사람이 가장 빠르고 깊게 신뢰를 쌓을 수 있는 맞춤형 관계 형성 팁을 설명과 함께 5가지로 제시하세요.)
+1. (내용)
+2. (내용)
+3. (내용)
+4. (내용)
+5. (내용)` : ''}`;
+
+    setChatContext({ targetInfo, initialPrompt: `멘티의 현재 상황: "${inputText}"`, systemInstruction });
+
+    try {
+      const res = await fetch(url, { 
+        method: "POST", 
+        headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], systemInstruction: { parts: [{ text: systemInstruction }] } }) 
+      });
+      const data = await res.json();
+      if (data.candidates && data.candidates[0]) setResult(data.candidates[0].content?.parts?.[0]?.text || "오류 발생");
+    } catch (err) {
+      setResult("시스템 연결에 실패했습니다.");
+    }
+    setLoading(false);
+  };
+
+  const isBasicComplete = formData.department && formData.stage;
+  const hasGrowth = formData.greenLights.length > 0 || formData.yellowLights.length > 0 || formData.redLights.length > 0 || (formData.extractedGrowthTypes && formData.extractedGrowthTypes.length > 0);
+
+  return (
+    <div className="flex flex-col h-full bg-transparent animate-fade-in relative z-10" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+
+      <div className="flex-1 overflow-y-auto p-4 pb-12 space-y-5">
+        
+        {/* ✨ 스마트 분석 요약 박스 (선택된 데이터가 있을 때만 표시) */}
+        {hasGrowth && (
+          <section className="bg-gradient-to-br from-[#F4FBFA] to-white p-4 rounded-2xl border border-emerald-100 shadow-[0_4px_15px_rgba(4,120,87,0.04)] animate-fade-in relative overflow-hidden">
+            <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-50 rounded-bl-full -z-10 opacity-70"></div>
+            <h3 className="font-black text-[13.5px] text-emerald-900 mb-3 flex items-center tracking-tight">
+              <Sparkles className="w-4 h-4 mr-1.5 text-emerald-500"/> 리딩 분석 요약
+            </h3>
+            
+            <div className="space-y-2.5">
+              <div className="bg-white/80 p-3 rounded-xl border border-emerald-50 shadow-sm">
+                <p className="text-[11px] font-extrabold text-emerald-800/70 mb-2 tracking-tight">추천된 G·R·O·W·T·H 유형</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {formData.extractedGrowthTypes && formData.extractedGrowthTypes.length > 0 ? (
+                    formData.extractedGrowthTypes.map((item, idx) => {
+                      const isNew = typeof item === 'string' && item.includes('[신규]');
+                      const cleanItem = typeof item === 'string' ? item.replace(/\[신규\]/g, '').trim() : item;
+                      return (
+                        <span key={`ext-${idx}`} className={`inline-flex items-center text-[11.5px] font-bold px-2 py-1 rounded-md border shadow-sm break-keep leading-tight ${isNew ? 'bg-rose-50 text-rose-700 border-rose-100/50' : 'bg-emerald-50 text-emerald-700 border-emerald-100/50'}`}>
+                          {isNew ? <Sparkles className="w-3 h-3 mr-1 text-rose-500"/> : <Leaf className="w-3 h-3 mr-1 text-emerald-500"/>}
+                          {cleanItem}
+                          {isNew && <span className="ml-1 text-[9px] text-rose-400 font-black tracking-tighter">NEW</span>}
+                        </span>
+                      );
+                    })
+                  ) : (
+                    <>
+                      {formData.greenLights.map((item, idx) => (
+                        <span key={`g-${idx}`} className="inline-flex items-center text-[11.5px] font-bold bg-green-50 text-green-700 px-2 py-1 rounded-md border border-green-100/50 shadow-sm break-keep leading-tight"><span className="w-1.5 h-1.5 rounded-full bg-green-500 mr-1.5 shrink-0"></span> {item}</span>
+                      ))}
+                      {formData.yellowLights.map((item, idx) => (
+                        <span key={`y-${idx}`} className="inline-flex items-center text-[11.5px] font-bold bg-yellow-50 text-yellow-700 px-2 py-1 rounded-md border border-yellow-100/50 shadow-sm break-keep leading-tight"><span className="w-1.5 h-1.5 rounded-full bg-yellow-400 mr-1.5 shrink-0"></span> {item}</span>
+                      ))}
+                      {formData.redLights.map((item, idx) => (
+                        <span key={`r-${idx}`} className="inline-flex items-center text-[11.5px] font-bold bg-rose-50 text-rose-700 px-2 py-1 rounded-md border border-rose-100/50 shadow-sm break-keep leading-tight"><span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-1.5 shrink-0"></span> {item}</span>
+                      ))}
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className={`p-5 rounded-2xl transition-all duration-300 border relative ${isBasicComplete ? 'bg-white shadow-[0_8px_30px_rgba(0,0,0,0.04)] border-emerald-100 ring-1 ring-emerald-50' : 'bg-white shadow-[0_4px_20px_rgba(0,0,0,0.02)] border-stone-100'}`}>
+          <h3 className={`font-extrabold text-[14px] mb-4 flex items-center transition-colors ${isBasicComplete ? 'text-emerald-900' : 'text-stone-800'}`}>
+            <UserCog className={`w-4 h-4 mr-1.5 ${isBasicComplete ? 'text-emerald-700' : 'text-stone-500'}`}/> 1. 신앙 단계 (필수)
+          </h3>
+          <div className="space-y-3">
+            <select className={`w-full text-[13px] rounded-xl p-3 outline-none appearance-none font-bold transition-all border ${formData.department ? 'bg-emerald-900 text-white border-transparent shadow-md' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.department} onChange={e => setFormData({...formData, department: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">👤 소속 부서를 선택하세요</option>
+              {DEPARTMENTS.map(d => <option key={d} value={d} className="text-stone-800 bg-white">{d}</option>)}
+            </select>
+            <select className={`w-full text-[13px] rounded-xl p-3 outline-none appearance-none font-bold transition-all border ${formData.stage ? 'bg-emerald-900 text-white border-transparent shadow-md' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.stage} onChange={e => setFormData({...formData, stage: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">📈 현재 신앙 단계를 선택하세요</option>
+              {STAGES.map(s => <option key={s} value={s} className="text-stone-800 bg-white">{s}</option>)}
+            </select>
+          </div>
+        </section>
+
+        <section className="space-y-3">
+          <h3 className="font-extrabold text-[14px] text-stone-800 flex items-center ml-1"><Settings2 className="w-4 h-4 mr-1.5 text-stone-500"/> 2. G·R·O·W·T·H 선택</h3>
+          <div className="flex bg-white p-2 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] gap-2 border border-stone-100">
+            <button onClick={() => setActiveSignal('green')} className={`flex-1 py-4 flex flex-col items-center justify-center gap-2 rounded-xl transition-all border ${activeSignal === 'green' ? 'bg-green-50 shadow-inner border-green-200/80' : 'bg-green-50/30 border-green-100/30 hover:bg-green-50/60'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${activeSignal === 'green' ? 'bg-green-500 shadow-[0_4px_15px_rgba(34,197,94,0.4)]' : 'bg-green-100/60'}`}>
+                 <CheckCircle className={`w-4 h-4 transition-colors ${activeSignal === 'green' ? 'text-white' : 'text-green-500/50'}`} />
+              </div>
+              <div className={`text-[12px] font-extrabold transition-colors ${activeSignal === 'green' ? 'text-green-700' : 'text-green-600/50'}`}>안전</div>
+            </button>
+            <button onClick={() => setActiveSignal('yellow')} className={`flex-1 py-4 flex flex-col items-center justify-center gap-2 rounded-xl transition-all border ${activeSignal === 'yellow' ? 'bg-yellow-50 shadow-inner border-yellow-200/80' : 'bg-yellow-50/30 border-yellow-100/30 hover:bg-yellow-50/60'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${activeSignal === 'yellow' ? 'bg-yellow-400 shadow-[0_4px_15px_rgba(250,191,36,0.4)]' : 'bg-yellow-100/60'}`}>
+                 <AlertTriangle className={`w-4 h-4 transition-colors ${activeSignal === 'yellow' ? 'text-white' : 'text-yellow-500/60'}`} />
+              </div>
+              <div className={`text-[12px] font-extrabold transition-colors ${activeSignal === 'yellow' ? 'text-yellow-700' : 'text-yellow-600/50'}`}>관심</div>
+            </button>
+            <button onClick={() => setActiveSignal('red')} className={`flex-1 py-4 flex flex-col items-center justify-center gap-2 rounded-xl transition-all border ${activeSignal === 'red' ? 'bg-rose-50 shadow-inner border-rose-200/80' : 'bg-rose-50/30 border-rose-100/30 hover:bg-rose-50/60'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-all ${activeSignal === 'red' ? 'bg-rose-500 shadow-[0_4px_15px_rgba(244,63,94,0.4)]' : 'bg-rose-100/60'}`}>
+                 <XOctagon className={`w-4 h-4 transition-colors ${activeSignal === 'red' ? 'text-white' : 'text-rose-500/50'}`} />
+              </div>
+              <div className={`text-[12px] font-extrabold transition-colors ${activeSignal === 'red' ? 'text-rose-700' : 'text-rose-600/50'}`}>회복</div>
+            </button>
+          </div>
+
+          <div className="min-h-[180px] mt-2">
+            {activeSignal === 'green' && (
+              <div className="bg-white p-4 rounded-2xl shadow-sm border border-green-100 animate-fade-in relative overflow-hidden">
+                <MobileAccordionGroup groups={SAFE_GROUPS} selected={formData.greenLights} onChange={(item) => handleMultiSelect('greenLights', item)} color="green" />
+              </div>
+            )}
+            {activeSignal === 'yellow' && (
+              <div className="bg-white p-4 rounded-2xl shadow-sm border border-yellow-100 animate-fade-in relative overflow-hidden">
+                <MobileAccordionGroup groups={ISSUE_GROUPS} selected={formData.yellowLights} onChange={(item) => handleMultiSelect('yellowLights', item)} color="yellow" />
+              </div>
+            )}
+            {activeSignal === 'red' && (
+              <div className="bg-white p-4 rounded-2xl shadow-sm border border-rose-100 animate-fade-in relative overflow-hidden">
+                <MobileAccordionGroup groups={ISSUE_GROUPS} selected={formData.redLights} onChange={(item) => handleMultiSelect('redLights', item)} color="red" />
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+          <h3 className="font-extrabold text-[14px] text-stone-900 mb-4 flex items-center"><Compass className="w-4 h-4 mr-1.5 text-stone-500"/> 3. 멘티의 성격 기질 (선택)</h3>
+          <div className="grid grid-cols-3 gap-2">
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.mbti ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.mbti} onChange={e => setFormData({...formData, mbti: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">MBTI</option>
+              {MBTI_TYPES.map(m => <option key={m} value={m} className="text-stone-800 bg-white">{m}</option>)}
+            </select>
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.enneagram ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.enneagram} onChange={e => setFormData({...formData, enneagram: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">에니어그램</option>
+              {ENNEAGRAM_TYPES.map(e => <option key={e} value={e} className="text-stone-800 bg-white">{e}</option>)}
+            </select>
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.disc ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.disc} onChange={e => setFormData({...formData, disc: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">DISC</option>
+              {DISC_TYPES.map(d => <option key={d} value={d} className="text-stone-800 bg-white">{d}</option>)}
+            </select>
+          </div>
+        </section>
+
+        <section className="bg-white p-5 rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100">
+          <h3 className="font-extrabold text-[14px] text-stone-900 mb-4 flex items-center"><UserCog className="w-4 h-4 mr-1.5 text-stone-500"/> 4. 멘토의 성격 기질 (선택)</h3>
+          <div className="grid grid-cols-3 gap-2">
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.mentorMbti ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.mentorMbti} onChange={e => setFormData({...formData, mentorMbti: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">MBTI</option>
+              {MBTI_TYPES.map(m => <option key={m} value={m} className="text-stone-800 bg-white">{m}</option>)}
+            </select>
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.mentorEnneagram ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.mentorEnneagram} onChange={e => setFormData({...formData, mentorEnneagram: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">에니어그램</option>
+              {ENNEAGRAM_TYPES.map(e => <option key={e} value={e} className="text-stone-800 bg-white">{e}</option>)}
+            </select>
+            <select className={`text-[11px] rounded-xl p-3 outline-none appearance-none font-bold text-center transition-colors border ${formData.mentorDisc ? 'bg-emerald-900 text-white border-transparent' : 'bg-stone-50 text-stone-700 border-stone-200 focus:bg-stone-100'}`} value={formData.mentorDisc} onChange={e => setFormData({...formData, mentorDisc: e.target.value})}>
+              <option value="" className="text-stone-400 bg-white">DISC</option>
+              {DISC_TYPES.map(d => <option key={d} value={d} className="text-stone-800 bg-white">{d}</option>)}
+            </select>
+          </div>
+        </section>
+
+        <section className="pb-4">
+          <div className="relative bg-white rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.02)] border border-stone-100 overflow-hidden flex flex-col focus-within:ring-1 focus-within:ring-emerald-700 focus-within:border-emerald-700 transition-all">
+            <div className="bg-stone-50 px-5 py-3.5 border-b border-stone-100 flex items-center shrink-0">
+               <MessageCircle className="w-4 h-4 mr-1.5 text-emerald-700"/>
+               <span className="text-[13px] font-extrabold text-stone-800">5. 상세 상황 및 멘토 의견</span>
+            </div>
+            
+            <div className="p-4 pb-16 space-y-4">
+              <div className="relative">
+                <label className="text-[11.5px] font-bold text-stone-500 mb-1.5 block px-1">👤 멘티의 상황 (필수)</label>
+                <textarea 
+                  className="w-full p-4 pb-12 text-[13.5px] text-stone-800 bg-stone-50 rounded-xl outline-none resize-none min-h-[100px] placeholder-stone-400 leading-relaxed border border-stone-200 focus:border-emerald-400 focus:bg-white transition-all shadow-inner"
+                  placeholder="ex) 남편이랑 싸우고 애 키우느라 지쳐서 모임에 못 나가고 있어..."
+                  value={inputText} onChange={e => setInputText(e.target.value)}
+                />
+                <button onClick={toggleListening} className={`absolute bottom-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm ${isListening ? 'bg-rose-100 text-rose-500 animate-pulse' : 'bg-white text-stone-400 hover:text-emerald-600 border border-stone-200'}`}>
+                   <Mic className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <label className="text-[11.5px] font-bold text-stone-500 mb-1.5 block px-1">💡 멘토의 추가 의견 및 코칭 방향 (선택)</label>
+                <textarea 
+                  className="w-full p-4 text-[13.5px] text-stone-800 bg-stone-50 rounded-xl outline-none resize-none min-h-[80px] placeholder-stone-400 leading-relaxed border border-stone-200 focus:border-emerald-400 focus:bg-white transition-all shadow-inner"
+                  placeholder="ex) 이 친구는 강하게 말하면 상처받으니, 최대한 부드럽게 공감해 주는 방향으로 답변을 원해요."
+                  value={mentorOpinion} onChange={e => setMentorOpinion(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <button 
+              onClick={handleGenerate} 
+              disabled={loading || !inputText.trim()}
+              className="absolute bottom-5 right-5 w-12 h-12 bg-emerald-900 hover:bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-100 text-white rounded-full flex items-center justify-center shadow-[0_4px_15px_rgba(6,78,59,0.3)] active:scale-90 transition-all z-10"
+            >
+              {loading ? <div className="w-5 h-5 border-2 border-emerald-100 border-t-transparent rounded-full animate-spin"></div> : <Sparkles className="w-5 h-5" />}
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {showResultOverlay && (
+        <ResultOverlay initialResult={result} loading={loading} onBack={() => setShowResultOverlay(false)} chatContext={chatContext} onSaveResult={onSaveResult} />
+      )}
+    </div>
+  );
+}
+
+function MobileAccordionGroup({ groups, selected, onChange, color }) {
+  const [openIds, setOpenIds] = useState([]);
+  const toggleOpen = (id) => setOpenIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+
+  const colors = {
+    green: "text-green-700 bg-green-50 border border-green-100",
+    yellow: "text-yellow-700 bg-yellow-50 border border-yellow-100",
+    red: "text-rose-700 bg-rose-50 border border-rose-100"
+  };
+
+  const checkboxColors = {
+    green: "accent-green-600 border-green-200",
+    yellow: "accent-yellow-500 border-yellow-200",
+    red: "accent-rose-500 border-rose-200"
+  };
+
+  return (
+    <div className="grid grid-cols-2 gap-2 pb-2 items-start relative z-10">
+      {groups.map(g => {
+        const isOpen = openIds.includes(g.id);
+        return (
+          <div key={g.id} className="bg-white rounded-xl overflow-hidden shadow-sm border border-stone-100 self-start">
+            <button onClick={() => toggleOpen(g.id)} className="w-full px-2 py-2.5 flex items-center text-[12px] font-bold text-stone-800 hover:bg-stone-50 transition-colors">
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-black text-[16px] shrink-0 mr-2.5 ${colors[color]}`}>{g.initial}</div>
+              <div className="flex-1 text-left flex flex-col justify-center overflow-hidden">
+                 <span className="truncate text-[12.5px] font-extrabold text-stone-800">{g.title}</span>
+                 <span className="truncate text-[9.5px] font-bold text-stone-400 tracking-wider mt-[1px]">{g.engTitle}</span>
+              </div>
+              {isOpen ? <ChevronUp className="w-4 h-4 text-stone-400 shrink-0"/> : <ChevronDown className="w-4 h-4 text-stone-400 shrink-0"/>}
+            </button>
+            {isOpen && (
+              <div className="px-2 py-2 bg-stone-50 border-t border-stone-100 space-y-1">
+                {g.items.map((item, idx) => (
+                  <label key={idx} className="flex items-start gap-1.5 py-1.5 px-1 cursor-pointer hover:bg-stone-100 rounded-lg transition-colors">
+                    <input type="checkbox" checked={selected.includes(item)} onChange={() => onChange(item)} className={`mt-0.5 w-3.5 h-3.5 rounded ${checkboxColors[color]} shrink-0`} />
+                    <span className="text-[11px] text-stone-700 leading-tight whitespace-nowrap truncate">{item}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ==========================================
+// 아코디언 (접기/펴기) 특수 컴포넌트
+// ==========================================
+function CollapsibleSection({ title, subtitle, icon: Icon, lines, renderLines }) {
+  const [isOpen, setIsOpen] = useState(false);
+  
+  return (
+      <div className={`my-6 rounded-2xl overflow-hidden border ${isOpen ? 'border-emerald-300 shadow-[0_8px_30px_rgba(4,120,87,0.12)]' : 'border-emerald-100 shadow-sm'} transition-all duration-300 bg-white`}>
+          <button onClick={() => setIsOpen(!isOpen)} className={`w-full px-5 py-4 flex items-center justify-between text-left transition-colors ${isOpen ? 'bg-emerald-50' : 'bg-gradient-to-r from-emerald-50/50 to-white hover:from-emerald-100 hover:to-emerald-50'}`}>
+              <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-colors shadow-sm ${isOpen ? 'bg-emerald-600 text-white' : 'bg-emerald-100 text-emerald-700'}`}>
+                      <Icon className="w-5 h-5" />
+                  </div>
+                  <div>
+                      <h4 className="font-black text-[15px] text-emerald-900 mb-0.5">{title}</h4>
+                      <p className="text-[12px] font-bold text-emerald-600/80">{subtitle}</p>
+                  </div>
+              </div>
+              <div className={`w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm border border-emerald-100 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>
+                  <ChevronDown className="w-5 h-5 text-emerald-700" />
+              </div>
+          </button>
+          <div className={`transition-all duration-500 ease-in-out ${isOpen ? 'max-h-[3000px] opacity-100' : 'max-h-0 opacity-0'} overflow-hidden`}>
+              <div className="p-5 border-t border-emerald-50 bg-white">
+                  {renderLines(lines.slice(1))}
+              </div>
+          </div>
+      </div>
+  );
+}
+
+
+// ==========================================
+// 결과 화면 오버레이
+// ==========================================
+function ResultOverlay({ initialResult, loading, onBack, chatContext, onSaveResult }) {
+  const [messages, setMessages] = useState([]);
+  const [chatInput, setChatInput] = useState('');
+  const [isChatting, setIsChatting] = useState(false);
+  const [toast, setToast] = useState('');
+  const bottomRef = useRef(null);
+  const topRef = useRef(null);
+  const { isListening, toggleListening } = useSpeechToText(setChatInput);
+
+  useEffect(() => {
+    if (initialResult && !loading && messages.length === 0) setMessages([{ role: 'model', text: initialResult }]);
+  }, [initialResult, loading, messages.length]);
+
+  useEffect(() => {
+    if (messages.length > 1) setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 100);
+  }, [messages, isChatting]);
+
+  useEffect(() => {
+    if (!loading && initialResult && messages.length <= 1) topRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [loading, initialResult]);
+
+  const handleCopy = (text) => {
+    navigator.clipboard.writeText(text).then(() => {
+      setToast('복사되었습니다.'); setTimeout(() => setToast(''), 2000);
+    }).catch(() => {
+      const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); setToast('복사되었습니다.'); } catch (err) { setToast('복사 실패'); }
+      document.body.removeChild(ta); setTimeout(() => setToast(''), 2000);
+    });
+  };
+
+  const handleSave = (text) => {
+    const defaultTitle = `${chatContext?.smartData?.department || '분석'} 결과 (${new Date().toLocaleDateString()})`;
+    if(onSaveResult) {
+      onSaveResult({
+        id: Date.now().toString(),
+        timestamp: Date.now(),
+        title: defaultTitle,
+        content: text
+      });
+      setToast('✅ 보관함에 담겼습니다.');
+      setTimeout(() => setToast(''), 2000);
+    }
+  };
+
+  const handleSendChat = async () => {
+    if (!chatInput.trim() || isChatting) return;
+    
+    const userMsg = chatInput;
+    setChatInput('');
+    setMessages(prev => [...prev, { role: 'user', text: userMsg }]);
+    setIsChatting(true);
+
+    try {
+      const apiKey = "";
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+      const apiHistory = [{ role: "user", parts: [{ text: `멘티 정보: ${chatContext.targetInfo}\n\n${chatContext.initialPrompt}` }] }];
+      messages.forEach(msg => apiHistory.push({ role: msg.role, parts: [{ text: msg.text }] }));
+      apiHistory.push({ role: "user", parts: [{ text: userMsg }] });
+
+      const res = await fetch(url, { 
+        method: "POST", 
+        headers: { "Content-Type": "application/json" }, 
+        body: JSON.stringify({ contents: apiHistory, systemInstruction: { parts: [{ text: chatContext.systemInstruction }] } }) 
+      });
+      const data = await res.json();
+      
+      if (data.candidates && data.candidates[0]) setMessages(prev => [...prev, { role: 'model', text: data.candidates[0].content?.parts?.[0]?.text || "오류 발생" }]);
+      else setMessages(prev => [...prev, { role: 'model', text: "오류가 발생했습니다." }]);
+    } catch (err) {
+      setMessages(prev => [...prev, { role: 'model', text: "시스템 연결에 실패했습니다." }]);
+    }
+    setIsChatting(false);
+  };
+  
+  const renderLines = (linesArr) => {
+    return linesArr.map((line, i) => {
+      if (!line.trim()) return <div key={i} className="h-3"></div>;
+      let indentClass = "", bullet = null, processedLine = line;
+      
+      if (line.trim().startsWith('●')) {
+        indentClass = "ml-1"; bullet = <span className="text-emerald-800 text-[12px] mr-2 shrink-0 transform translate-y-[2px]">●</span>; processedLine = line.replace(/^\s*●\s*/, '');
+      } else if (line.trim().startsWith('•')) {
+        indentClass = "ml-4"; bullet = <span className="text-stone-400 text-[18px] font-black mr-2 shrink-0 leading-none transform translate-y-[1px]">·</span>; processedLine = line.replace(/^\s*•\s*/, '');
+      } else if (line.trim().startsWith('🔹')) {
+        indentClass = "ml-1"; bullet = <span className="text-emerald-600 text-[12px] mr-2 shrink-0 transform translate-y-[2px]">🔹</span>; processedLine = line.replace(/^\s*🔹\s*/, '');
+      } else if (/^[❶❷❸❹❺❻❼❽❾❿]/.test(line.trim())) {
+        indentClass = "ml-1"; const match = line.trim().match(/^[❶❷❸❹❺❻❼❽❾❿]/)[0]; bullet = <span className="text-rose-600 text-[14px] mr-2 shrink-0 transform translate-y-[1px]">{match}</span>; processedLine = line.replace(/^\s*[❶❷❸❹❺❻❼❽❾❿]\s*/, '');
+      }
+
+      const parts = processedLine.split(/(\*\*.*?\*\*)/g);
+      return (
+        <div key={`line-${i}`} className={`mb-2 text-[14px] leading-relaxed text-stone-800 break-keep flex items-start ${indentClass}`}>
+          {bullet}
+          <div className="flex-1">
+            {parts.map((part, j) => {
+              if (part.startsWith('**')) {
+                const content = part.slice(2, -2);
+                if (['G·R·O·W·T·H 포인트', '새 신자 눈높이 멘토링', '요약 및 핵심 방향', '5단계 상담 심방법', '🚨 즉각 대응', '퍼스널 라이프 가이드', '멘토 전용 맞춤 가이드'].some(k => content.includes(k))) {
+                   return <span key={j} className="bg-[#1C2520] text-emerald-50 px-4 py-1.5 rounded-full inline-block font-black text-[14px] shadow-sm mb-2 mt-4">{content}</span>
+                }
+                const isMainTitle = /🌱|👶|🎯|💬|💡|🤝|💖|👍|🚫|📌|🌿|🚨|🦸|🛡️|🔗|^\d\./.test(content);
+                return <strong key={j} className={`${isMainTitle ? 'text-emerald-900 text-[15px]' : 'text-stone-900 text-[14.5px]'} font-extrabold`}>{content}</strong>
+              }
+              if (typeof part === 'string' && part.includes('[신규]')) {
+                return <span key={j}>{part.split(/(\[신규\])/g).map((sp, k) => sp === '[신규]' ? <span key={k} className="inline-flex items-center text-rose-500 font-black text-[11px] bg-rose-50 px-1.5 py-0.5 rounded border border-rose-100 shadow-sm mx-1 transform -translate-y-[1px] tracking-tight"><Sparkles className="w-3 h-3 mr-0.5" /> 신규</span> : <span key={k}>{sp}</span>)}</span>
+              }
+              if (typeof part === 'string' && part.includes('🚨 긴급')) {
+                return <span key={j}>{part.split(/(🚨 긴급)/g).map((sp, k) => sp === '🚨 긴급' ? <span key={k} className="inline-flex items-center text-rose-600 font-black text-[11px] bg-rose-100 px-1.5 py-0.5 rounded-md border border-rose-200 shadow-sm ml-1 transform -translate-y-[1px] tracking-tight animate-pulse"><AlertTriangle className="w-3 h-3 mr-0.5" />긴급</span> : <span key={k}>{sp}</span>)}</span>
+              }
+              return part;
+            })}
+          </div>
+        </div>
+      );
+    });
+  };
+
+  const parseAndRender = (text) => {
+    const lines = text.split('\n');
+    const blocks = [];
+    let currentBlockType = 'normal';
+    let currentBlockContent = [];
+    
+    for (let i = 0; i < lines.length; i++) {
+       const line = lines[i];
+       const trimmedLine = line.trim();
+       
+       if (trimmedLine.includes('📌 추가 미션 제안')) {
+           if (currentBlockContent.length > 0) blocks.push({ type: currentBlockType, lines: currentBlockContent });
+           currentBlockType = 'mission';
+           currentBlockContent = [line];
+       } else if (trimmedLine.includes('💡 심방 Tip')) {
+           if (currentBlockContent.length > 0) blocks.push({ type: currentBlockType, lines: currentBlockContent });
+           currentBlockType = 'tip';
+           currentBlockContent = [line];
+       } else if (trimmedLine.includes('🦸 멘토 전용 맞춤 가이드')) {
+           if (currentBlockContent.length > 0) blocks.push({ type: currentBlockType, lines: currentBlockContent });
+           currentBlockType = 'mentor';
+           currentBlockContent = [line];
+       } else if (
+           currentBlockType !== 'normal' && 
+           trimmedLine.startsWith('**') && 
+           (trimmedLine.includes('🚨 즉각 대응') || trimmedLine.includes('🌿 퍼스널 라이프 가이드'))
+       ) {
+           if (currentBlockContent.length > 0) blocks.push({ type: currentBlockType, lines: currentBlockContent });
+           currentBlockType = 'normal';
+           currentBlockContent = [line];
+       } else {
+           currentBlockContent.push(line);
+       }
+    }
+    if (currentBlockContent.length > 0) blocks.push({ type: currentBlockType, lines: currentBlockContent });
+
+    return blocks.map((block, idx) => {
+       if (block.type === 'normal') {
+           return <div key={idx}>{renderLines(block.lines)}</div>;
+       } else if (block.type === 'mission') {
+           return <CollapsibleSection key={idx} icon={Gift} title="🎁 멘티를 위한 맞춤 미션 오픈" subtitle="클릭하여 작지만 확실한 변화의 시작점 확인하기" lines={block.lines} renderLines={renderLines} />;
+       } else if (block.type === 'tip') {
+           return <CollapsibleSection key={idx} icon={Key} title="🔑 멘토링 성공률 200% UP 시크릿" subtitle="클릭하여 마음을 완전히 사로잡는 핵심 팁 확인하기" lines={block.lines} renderLines={renderLines} />;
+       } else if (block.type === 'mentor') {
+           return <CollapsibleSection key={idx} icon={Crown} title="👑 멘토 맞춤형 시크릿 솔루션" subtitle="클릭하여 멘토님의 기질을 200% 활용한 코칭 치트키 확인하기" lines={block.lines} renderLines={renderLines} />;
+       }
+       return null;
+    });
+  };
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col bg-[#FAF9F6]" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="px-4 py-4 flex items-center justify-between shrink-0 text-stone-800 z-10 border-b border-stone-200 bg-white">
+        <button onClick={onBack} className="flex items-center gap-1.5 p-2 text-stone-600 hover:text-emerald-800 transition-colors"><ArrowLeft className="w-5 h-5" /><span className="text-[13px] font-bold">돌아가기</span></button>
+        <span className="text-[14px] font-extrabold text-stone-800 pr-2">진단 결과</span>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-6 pb-6 relative bg-[#FDFCF8] z-10">
+        <div ref={topRef} /> 
+        {loading ? (
+          <div className="flex flex-col items-center justify-center h-full space-y-4 pb-20">
+            <div className="w-8 h-8 border-4 border-emerald-100 border-t-emerald-800 rounded-full animate-spin"></div>
+            <p className="text-[13px] font-bold text-stone-600 animate-pulse text-center leading-relaxed">입력하신 조건과 상황을 깊이 공감하고 분석하여<br/>가장 따뜻하고 편안한 맞춤 가이드를 작성 중입니다...</p>
+          </div>
+        ) : (
+          <div className="animate-fade-in pt-6 space-y-8">
+            {messages.length === 0 && !initialResult ? (
+              <p className="text-rose-500 text-sm font-bold mt-5 text-center">결과를 불러오지 못했습니다.</p>
+            ) : (
+              messages.map((msg, idx) => (
+                <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
+                  {msg.role === 'user' ? (
+                    <div className="bg-emerald-800 text-white px-5 py-3 rounded-2xl rounded-tr-sm max-w-[85%] text-[14px] leading-relaxed shadow-sm">{msg.text}</div>
+                  ) : (
+                    <div className="w-full relative group animate-fade-in">
+                      {idx > 0 && <div className="flex items-center mb-2 gap-2"><div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center"><Sparkles className="w-3.5 h-3.5 text-emerald-700" /></div><span className="text-[12px] font-bold text-emerald-800">G·R·O·W·T·H 멘토</span></div>}
+                      <div className={`${idx > 0 ? 'bg-white p-5 rounded-2xl shadow-sm border border-stone-100' : ''}`}>{parseAndRender(msg.text)}</div>
+                      <div className={`flex justify-end mt-3 gap-2 ${idx === 0 ? 'pt-4 border-t border-stone-200' : ''}`}>
+                        <button onClick={() => handleSave(msg.text)} className="flex items-center gap-1.5 px-4 py-2 bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 text-emerald-700 rounded-lg text-[12px] font-bold transition-colors shadow-sm active:scale-95"><Save className="w-3.5 h-3.5" /> 보관함에 담기</button>
+                        <button onClick={() => handleCopy(msg.text)} className="flex items-center gap-1.5 px-3 py-2 bg-white border border-stone-200 hover:bg-stone-50 text-stone-600 rounded-lg text-[12px] font-bold transition-colors shadow-sm active:scale-95"><Copy className="w-3.5 h-3.5" /> 복사</button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+            {isChatting && <div className="flex items-start gap-2 animate-fade-in"><div className="w-6 h-6 rounded-full bg-emerald-100 flex items-center justify-center"><Sparkles className="w-3.5 h-3.5 text-emerald-700" /></div><div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-100 flex gap-1.5 items-center h-[42px]"><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce"></div><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0.15s' }}></div><div className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0.3s' }}></div></div></div>}
+            <div ref={bottomRef} className="h-4" />
+          </div>
+        )}
+      </div>
+
+      {!loading && messages.length > 0 && (
+        <div className="shrink-0 bg-white border-t border-stone-200 px-4 py-3 pb-safe z-20 shadow-[0_-4px_20px_rgba(0,0,0,0.03)] animate-fade-in flex flex-col gap-3">
+          <div className="flex items-end gap-2 bg-stone-50 border border-stone-200 rounded-2xl p-2 focus-within:ring-1 focus-within:ring-emerald-700 focus-within:border-emerald-700 transition-all">
+            <textarea className="flex-1 max-h-[100px] min-h-[44px] bg-transparent outline-none resize-none px-3 py-2.5 text-[14px] text-stone-800 placeholder-stone-400" placeholder="답변에 대해 추가로 궁금한 점을 질문해보세요..." value={chatInput} onChange={(e) => { setChatInput(e.target.value); e.target.style.height = 'auto'; e.target.style.height = (e.target.scrollHeight) + 'px'; }} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendChat(); } }} />
+            <button onClick={toggleListening} className={`w-10 h-10 shrink-0 flex items-center justify-center rounded-xl mb-0.5 transition-colors shadow-sm ${isListening ? 'bg-rose-100 text-rose-500 animate-pulse' : 'bg-stone-200 text-stone-500 hover:bg-emerald-100 hover:text-emerald-700'}`}>
+              <Mic className="w-4 h-4" />
+            </button>
+            <button onClick={handleSendChat} disabled={!chatInput.trim() || isChatting} className="w-10 h-10 shrink-0 bg-emerald-800 disabled:bg-stone-300 disabled:text-stone-100 text-white flex items-center justify-center rounded-xl mb-0.5 transition-colors shadow-sm"><Send className="w-4 h-4 ml-0.5" /></button>
+          </div>
+        </div>
+      )}
+
+      {toast && <div className="absolute bottom-[100px] left-1/2 -translate-x-1/2 z-50 bg-stone-800/90 backdrop-blur-sm text-white px-5 py-2.5 rounded-full text-[13px] font-bold shadow-lg animate-fade-in whitespace-nowrap">{toast}</div>}
+    </div>
+  );
+}
+
+// ==========================================
+// 보관함 모달 및 병합 다운로드
+// ==========================================
+function ArchiveModal({ archive, setArchive, onClose }) {
+  const [selectedIds, setSelectedIds] = useState([]);
+
+  const toggleSelect = (id) => {
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]);
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === archive.length) setSelectedIds([]);
+    else setSelectedIds(archive.map(item => item.id));
+  };
+
+  const handleDelete = (id, e) => {
+    e.stopPropagation();
+    if(confirm('이 자료를 삭제하시겠습니까?')) {
+       setArchive(prev => prev.filter(item => item.id !== id));
+       setSelectedIds(prev => prev.filter(i => i !== id));
+    }
+  };
+
+  const formatTextToHTML = (text) => {
+    let html = text.replace(/\n/g, '<br/>');
+    html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    return html;
+  };
+
+  const handleWordDownload = () => {
+    if (selectedIds.length === 0) return alert('다운로드할 자료를 선택해주세요.');
+    const selectedItems = archive.filter(item => selectedIds.includes(item.id));
+    
+    let htmlContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'><head><meta charset='utf-8'><title>Export HTML to Word</title><style>body { font-family: 'Malgun Gothic', 'Dotum', sans-serif; line-height: 1.6; } h2 { color: #047857; margin-bottom: 5px; } p { margin: 0; } strong { color: #1f2937; }</style></head><body>`;
+    
+    selectedItems.forEach(item => {
+        htmlContent += `<div style="margin-bottom: 40px;">
+          <h2>${item.title}</h2>
+          <p style="color: #6b7280; font-size: 12px; margin-bottom: 15px;">일시: ${new Date(item.timestamp).toLocaleString()}</p>
+          <div style="font-size: 14px;">${formatTextToHTML(item.content)}</div>
+        </div><br clear="all" style="page-break-before:always" />`;
+    });
+    htmlContent += `</body></html>`;
+    
+    const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `GROWTH_심방자료_병합_${new Date().getTime()}.doc`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePdfDownload = () => {
+    if (selectedIds.length === 0) return alert('다운로드할 자료를 선택해주세요.');
+    const selectedItems = archive.filter(item => selectedIds.includes(item.id));
+    
+    const element = document.createElement('div');
+    element.innerHTML = selectedItems.map(item => `
+        <div style="page-break-after: always; padding: 20px; font-family: sans-serif;">
+            <h2 style="color: #047857; border-bottom: 2px solid #047857; padding-bottom: 10px;">${item.title}</h2>
+            <p style="color: gray; font-size: 12px; margin-bottom: 20px;">일시: ${new Date(item.timestamp).toLocaleString()}</p>
+            <div style="line-height: 1.8; font-size: 13px; color: #1f2937;">${formatTextToHTML(item.content)}</div>
+        </div>
+    `).join('');
+    
+    // html2pdf 라이브러리 사용
+    if (window.html2pdf) {
+        window.html2pdf().from(element).set({
+            margin: 10,
+            filename: `GROWTH_심방자료_병합_${new Date().getTime()}.pdf`,
+            html2canvas: { scale: 2 },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        }).save();
+    } else {
+        alert("PDF 생성 모듈을 불러오는 중입니다. 잠시 후 다시 시도해주세요.");
+    }
+  };
+
+  return (
+    <div className="absolute inset-0 z-50 flex flex-col bg-[#FAF9F6] animate-slide-up-sheet" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="px-4 py-4 flex items-center justify-between shrink-0 text-stone-800 z-10 border-b border-stone-200 bg-white shadow-sm">
+        <button onClick={onClose} className="flex items-center gap-1.5 p-2 text-stone-600 hover:text-emerald-800 transition-colors"><ArrowLeft className="w-5 h-5" /><span className="text-[13px] font-bold">돌아가기</span></button>
+        <span className="text-[14px] font-extrabold text-stone-800 pr-2 flex items-center gap-1.5"><Archive className="w-4 h-4 text-emerald-700"/> 자료 보관함</span>
+      </div>
+      
+      <div className="flex-1 overflow-y-auto p-5 pb-32">
+        {archive.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-stone-400 gap-3">
+            <Archive className="w-10 h-10 opacity-30" />
+            <p className="text-[13px] font-bold">보관된 자료가 없습니다.</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex justify-between items-center mb-4 px-1">
+              <button onClick={toggleSelectAll} className="flex items-center gap-2 text-[12px] font-bold text-stone-600 transition-colors hover:text-emerald-700">
+                {selectedIds.length === archive.length && archive.length > 0 ? <CheckSquare className="w-4 h-4 text-emerald-600" /> : <Square className="w-4 h-4" />}
+                전체 선택
+              </button>
+              <span className="text-[12px] font-bold text-stone-500">총 {archive.length}건</span>
+            </div>
+            {archive.map(item => (
+              <div key={item.id} onClick={() => toggleSelect(item.id)} className={`bg-white p-4 rounded-xl border transition-all cursor-pointer shadow-sm ${selectedIds.includes(item.id) ? 'border-emerald-500 ring-1 ring-emerald-500/20 bg-emerald-50/30' : 'border-stone-200 hover:border-emerald-300'}`}>
+                <div className="flex gap-3">
+                  <div className="shrink-0 mt-1">
+                    {selectedIds.includes(item.id) ? <CheckSquare className="w-5 h-5 text-emerald-600" /> : <Square className="w-5 h-5 text-stone-300" />}
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <h4 className="font-extrabold text-[14px] text-stone-800 truncate mb-1">{item.title}</h4>
+                    <p className="text-[11px] text-stone-400 font-medium mb-2.5">{new Date(item.timestamp).toLocaleString()}</p>
+                    <p className="text-[12px] text-stone-600 line-clamp-2 leading-relaxed bg-stone-50 p-2 rounded-lg border border-stone-100">{item.content}</p>
+                  </div>
+                  <button onClick={(e) => handleDelete(item.id, e)} className="shrink-0 self-start p-1.5 text-stone-300 hover:bg-rose-50 hover:text-rose-500 rounded-lg transition-colors">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {archive.length > 0 && (
+        <div className="absolute bottom-0 left-0 w-full px-4 pt-3 pb-safe bg-white border-t border-stone-200 shadow-[0_-10px_30px_rgba(0,0,0,0.06)] z-20 flex flex-col gap-3 min-h-[90px]">
+          <div className="text-[12.5px] font-bold text-stone-600 pl-1 shrink-0 flex justify-between items-center">
+             <span><span className="text-emerald-700">{selectedIds.length}</span>건 선택 병합 다운로드</span>
+          </div>
+          <div className="flex gap-2 w-full pb-2">
+            <button onClick={handleWordDownload} disabled={selectedIds.length === 0} className="flex-1 bg-[#1e3a8a] hover:bg-[#1e3f70] disabled:bg-stone-200 disabled:text-stone-400 text-white py-3.5 rounded-xl font-bold text-[13px] flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-[0.98]">
+              <FileDown className="w-4 h-4" /> Word 저장
+            </button>
+            <button onClick={handlePdfDownload} disabled={selectedIds.length === 0} className="flex-1 bg-[#be123c] hover:bg-[#9f1239] disabled:bg-stone-200 disabled:text-stone-400 text-white py-3.5 rounded-xl font-bold text-[13px] flex items-center justify-center gap-1.5 transition-all shadow-sm active:scale-[0.98]">
+              <FileDown className="w-4 h-4" /> PDF 저장
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  const [isStarted, setIsStarted] = useState(false);
+  const [currentTab, setCurrentTab] = useState('guide');
+  const [smartLinkData, setSmartLinkData] = useState(null);
+  const [archive, setArchive] = useState([]);
+  const [showArchive, setShowArchive] = useState(false);
+
+  const handleSaveToArchive = (data) => {
+    setArchive(prev => [data, ...prev]);
+  };
+
+  useEffect(() => {
+    // 스타일 및 PDF 라이브러리 추가
+    const style = document.createElement('style');
+    style.innerHTML = `
+      @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+      body, html { margin: 0; padding: 0; background-color: #F5F4F0; height: 100%; overflow: hidden; touch-action: pan-y; font-family: 'Pretendard', sans-serif; }
+      #root { height: 100%; display: flex; justify-content: center; background-color: #F5F4F0; }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
+      @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+      .animate-fade-in { animation: fadeIn 0.4s ease-out forwards; }
+      @keyframes blob { 0% { transform: translate(0px, 0px) scale(1); } 33% { transform: translate(30px, -50px) scale(1.1); } 66% { transform: translate(-20px, 20px) scale(0.9); } 100% { transform: translate(0px, 0px) scale(1); } }
+      .animate-blob { animation: blob 8s infinite; }
+      .animation-delay-2000 { animation-delay: 2s; }
+      .animation-delay-4000 { animation-delay: 4s; }
+      @keyframes slideUpSheet { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+      .animate-slide-up-sheet { animation: slideUpSheet 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+      @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+      .animate-shake { animation: shake 0.4s ease-in-out; }
+    `;
+    document.head.appendChild(style);
+
+    // PDF 다운로드를 위한 html2pdf 로드
+    const script = document.createElement('script');
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    document.head.appendChild(script);
+
+    return () => {
+      document.head.removeChild(style);
+      if(document.head.contains(script)) document.head.removeChild(script);
+    };
+  }, []);
+
+  if (!isStarted) {
+    return (
+      <div className="w-full max-w-md h-full relative overflow-hidden bg-[#FAF9F6] shadow-2xl mx-auto border-x border-stone-200/50">
+        <CoverPage onStart={() => setIsStarted(true)} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full max-w-md h-full flex flex-col bg-[#FAF9F6] shadow-[0_0_50px_rgba(0,0,0,0.05)] relative overflow-hidden border-x border-stone-200/50 mx-auto" style={{ fontFamily: "'Pretendard', sans-serif" }}>
+      <div className="absolute inset-0 z-0 pointer-events-none opacity-[0.7]">
+        <div className="absolute top-[-10%] left-[-20%] w-[120%] h-[60%] bg-gradient-to-br from-emerald-100/70 to-stone-50 rounded-full mix-blend-multiply filter blur-[90px] animate-blob"></div>
+        <div className="absolute top-[15%] right-[-25%] w-[90%] h-[60%] bg-gradient-to-bl from-emerald-100/60 to-emerald-50/40 rounded-full mix-blend-multiply filter blur-[90px] animate-blob animation-delay-2000"></div>
+      </div>
+
+      <Header onGoHome={() => setIsStarted(false)} onOpenArchive={() => setShowArchive(true)} archiveCount={archive.length} />
+      
+      <main className="flex-1 flex flex-col bg-[#FDFCF8] rounded-t-[32px] mt-1 overflow-hidden shadow-[0_-10px_40px_rgba(0,0,0,0.03)] border-t border-x border-white relative z-10 transition-all duration-500">
+        <TopNav currentTab={currentTab} setCurrentTab={setCurrentTab} />
+        <div className="flex-1 overflow-hidden relative">
+          <div className={`h-full ${currentTab === 'guide' ? 'block' : 'hidden'}`}>
+            <GuideScreen />
+          </div>
+          <div className={`h-full ${currentTab === 'reading' ? 'block' : 'hidden'}`}>
+            <ReadingScreen onDataExtracted={setSmartLinkData} onSaveResult={handleSaveToArchive} />
+          </div>
+          <div className={`h-full ${currentTab === 'counseling' ? 'block' : 'hidden'}`}>
+            <CounselingScreen smartLinkData={smartLinkData} isActive={currentTab === 'counseling'} onSaveResult={handleSaveToArchive} />
+          </div>
+        </div>
+      </main>
+
+      {showArchive && <ArchiveModal archive={archive} setArchive={setArchive} onClose={() => setShowArchive(false)} />}
+    </div>
+  );
+}
